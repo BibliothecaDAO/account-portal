@@ -44,4 +44,18 @@ describe("navGroups", () => {
       "Proposals",
     ]);
   });
+
+  it("holds no Merch Shop link, whose store answers 404", () => {
+    const quickLinks = navGroups
+      .flatMap((group) => group.items)
+      .find((item) => item.title === "Quick Links");
+
+    expect(quickLinks?.items?.map((item) => item.title)).toEqual([
+      "CoinGecko",
+      "Discord",
+      "X",
+      "GitHub",
+    ]);
+    expect(JSON.stringify(navGroups)).not.toContain("shop.realms.world");
+  });
 });
