@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { ClaimRead } from "@/lib/claim-read";
 
 import { VelordsRewardsView } from "./claim-rewards";
+import { VelordsLockActivity } from "./lock-activity";
 import { VelordsSourceBreakdown } from "./source-breakdown";
 import { StakeLordsView } from "./stake-lords";
 
@@ -90,7 +91,7 @@ describe("VelordsSourceBreakdown", () => {
   });
 
   it("shows every column", () => {
-    for (const heading of ["Source", "LORDS", "Share", "Txs"]) {
+    for (const heading of ["Source", "LORDS", "Share of listed", "Txs"]) {
       expect(html).toContain(`>${heading}<`);
     }
     expect(html).toContain(">182.4K<");
@@ -143,5 +144,57 @@ describe("VelordsRewardsView", () => {
     const html = render({ status: "read", amount: 312_400_000_000_000_000_000n }, true);
     expect(amount(html)).toBe("312.4");
     expect(claimButton(html)).not.toContain('disabled=""');
+  });
+});
+
+describe("burn-routed breakdown", () => {
+  const render = (props: Partial<React.ComponentProps<typeof VelordsSourceBreakdown>>) =>
+    renderToStaticMarkup(
+      <VelordsSourceBreakdown data={[]} addressUrl={(a) => a} {...props} />,
+    );
+
+  it("says what it counts, since the pool's direct transfers have no source", () => {
+    const html = render({});
+
+    expect(html).toContain("Burn-routed rewards by source");
+    expect(html).toContain(
+      "Only LORDS that arrived through the pool&#x27;s burn are listed. LORDS sent straight to the pool have no recorded source, so these totals can be smaller than the chart.",
+    );
+    expect(html).toContain("No burn-routed LORDS in this period.");
+  });
+
+  it("shows its own error under its title, never the empty state", () => {
+    const html = render({ isError: true });
+
+    expect(html).toContain("Burn-routed rewards by source");
+    expect(html).toContain("Sources could not be loaded. Reload the page to try again.");
+    expect(html).not.toContain("No burn-routed LORDS");
+  });
+
+  it("says it is filtered, and offers to clear it", () => {
+    const html = render({ filterLabel: "Game + Marketplace Fees" });
+
+    expect(html).toContain(
+      "Filtered to Game + Marketplace Fees. The chart and tiles show all pool rewards.",
+    );
+    expect(html).toContain(">Clear filter<");
+  });
+});
+
+describe("lock activity", () => {
+  it("says it could not be loaded when its read failed, never that nothing happened", () => {
+    const html = renderToStaticMarkup(<VelordsLockActivity data={[]} isError />);
+
+    expect(html).toContain("Lock activity");
+    expect(html).toContain("Lock activity could not be loaded. Reload the page to try again.");
+    expect(html).not.toContain("No lock activity");
+  });
+
+  it("writes each week as a short UTC date", () => {
+    const html = renderToStaticMarkup(
+      <VelordsLockActivity data={[{ week: "2026-11-26", updates: 4, uniqueWallets: 3 }]} />,
+    );
+
+    expect(html).toContain(">Nov 26<");
   });
 });

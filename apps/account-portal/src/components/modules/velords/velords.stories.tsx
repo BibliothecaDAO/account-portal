@@ -5,6 +5,15 @@ import { Button } from "@/components/ui/button";
 import { MetricCard } from "@/components/ui/metric-card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
+  evidenceRewards,
+  evidenceWeeks,
+  poolWeek,
+  rolloverRewards,
+  sec,
+} from "@/lib/velords-pool.fixtures";
+import type { PoolRewards, PoolWeek } from "@/lib/velords-pool";
+import { personalRewards, poolTiles } from "@/lib/velords-pool";
+import {
   computeTvlUsd,
   formatTvlDisplay,
   parseVelordsView,
@@ -65,33 +74,55 @@ const sources = [
 const addressUrl = (address: string) =>
   `https://voyager.online/contract/${address}`;
 
-/** Thirteen pool weeks ending on the one in progress, with weeks the pool paid nothing in. */
-const poolWeeks = [
-  ["2026-09-10", 0],
-  ["2026-09-17", 0],
-  ["2026-09-24", 0],
-  ["2026-10-01", 12_042.3],
-  ["2026-10-08", 8_188.6],
-  ["2026-10-15", 0],
-  ["2026-10-22", 0],
-  ["2026-10-29", 0],
-  ["2026-11-05", 650],
-  ["2026-11-12", 524.8],
-  ["2026-11-19", 0],
-  ["2026-11-26", 2_186.3],
-  ["2026-12-03", 1_662.7],
-].map(([week, lords], i, all) => ({
-  week: week as string,
-  tokensWei: parseEther(String(lords)).toString(),
-  veSupplyWei: parseEther(String(17_400_000 - i * 60_000)).toString(),
-  inProgress: i === all.length - 1,
+const pastWeekOpen: PoolRewards = {
+  ...evidenceRewards,
+  weeks: evidenceRewards.weeks.map((w) =>
+    w.weekStart === sec("2026-11-26T00:00:00Z") ? { ...w, allocationFinal: false } : w,
+  ),
+};
+const allFinal: PoolRewards = {
+  ...evidenceRewards,
+  weeks: evidenceRewards.weeks.slice(0, 12),
+};
+const zeroWeek: PoolRewards = {
+  ...evidenceRewards,
+  weeks: [
+    poolWeek("2026-10-29T00:00:00Z", "300", "17146193.9"),
+    poolWeek("2026-11-05T00:00:00Z", "650", "17038631.7"),
+    poolWeek("2026-11-12T00:00:00Z", "524.8", "16932154.5"),
+    poolWeek("2026-11-19T00:00:00Z", "0", "16855788.9"),
+    poolWeek("2026-11-26T00:00:00Z", "2186.3", "16748230.3"),
+  ],
+};
+const noPool: PoolRewards = {
+  ...evidenceRewards,
+  weeks: evidenceRewards.weeks.map((w) => ({
+    ...w,
+    allocationWei: "0",
+    apyPercent: w.apyPercent === null ? null : 0,
+  })),
+};
+const fourOf = (allocations: string[], supplies: (string | null)[]) =>
+  allocations.map((lords, i) =>
+    poolWeek(
+      new Date((sec("2026-11-05T00:00:00Z") + i * 604_800) * 1000).toISOString(),
+      lords,
+      supplies[i] ?? null,
+    ),
+  );
+const noSupplyWeeks = fourOf(["100", "0", "0", "0"], ["0", "100", "100", "100"]);
+const notRecordedWeeks = fourOf(["10", "10", "10", "10"], ["100", "100", "100", null]);
+const burnEmpty = evidenceRewards.weeks.slice(-4).map((w) => ({
+  week: new Date(w.weekStart * 1000).toISOString().slice(0, 10),
+  totalWei: "0",
+  bySender: {},
 }));
 
 const locks = [
-  { week: "2026-08-24", updates: 41, uniqueWallets: 33 },
-  { week: "2026-08-31", updates: 37, uniqueWallets: 29 },
-  { week: "2026-09-07", updates: 52, uniqueWallets: 44 },
-  { week: "2026-09-14", updates: 48, uniqueWallets: 40 },
+  { week: "2026-11-05", updates: 41, uniqueWallets: 33 },
+  { week: "2026-11-12", updates: 37, uniqueWallets: 29 },
+  { week: "2026-11-19", updates: 52, uniqueWallets: 44 },
+  { week: "2026-11-26", updates: 48, uniqueWallets: 40 },
 ];
 
 const rewardsWeekly = locks.map(({ week }, i) => {
@@ -99,37 +130,54 @@ const rewardsWeekly = locks.map(({ week }, i) => {
   return { week, totalWei, bySender: { [sources[0].sender]: totalWei } };
 });
 
+const lordsSupply = parseEther("16673638");
 const position = {
   balance: "84,120",
   sharePercent: "0.62%",
   locked: "120,000",
   unlockDate: "3/14/2028",
-  estimatedWeeklyRewards: "~312.40 LORDS",
+  rewards: personalRewards(evidenceWeeks, parseEther("84120"), lordsSupply),
 };
 
 function Stats({
   loading = false,
   readFailed = false,
   tvl = "$642,118",
+  weeks = evidenceWeeks,
 }: {
   loading?: boolean;
   readFailed?: boolean;
   tvl?: string;
+  weeks?: PoolWeek[];
 }) {
-  const v = (value: string) => (loading ? <MetricValueSkeleton /> : value);
+  const tiles = poolTiles(weeks);
+  const v = (value: string | undefined) =>
+    loading ? <MetricValueSkeleton /> : (value ?? UNKNOWN_VALUE);
   const read = (value: string) => v(readFailed ? UNKNOWN_VALUE : value);
+  const pool = (value: string | undefined) => v(readFailed ? undefined : value);
   return (
     <VelordsStats>
       <MetricCard compact label="Voting power" value={read("13,600,000")} />
       <MetricCard compact label="LORDS locked" value={read("21,400,000")} />
       <MetricCard compact label="TVL" value={v(tvl)} />
-      <MetricCard compact label="Rewards · last week (LORDS)" value={v("2,186")} />
-      <MetricCard compact label="Rewards · 4 weeks (LORDS)" value={v("3,361")} />
+      <MetricCard
+        compact
+        label="Final week (LORDS)"
+        value={pool(tiles.finalWeek?.lords)}
+        hint={readFailed || loading ? undefined : tiles.finalWeek?.hint}
+      />
+      <MetricCard
+        compact
+        label="4 final weeks (LORDS)"
+        value={pool(tiles.fourWeeks?.lords)}
+        hint={readFailed || loading ? undefined : tiles.fourWeeks?.hint}
+      />
       <MetricCard
         compact
         label="Trailing APY · 4w"
-        value={read("0.26%")}
-        valueClassName={readFailed ? undefined : "text-trade-up"}
+        value={pool(tiles.apy ? `${tiles.apy.percent}%` : undefined)}
+        valueClassName={readFailed || !tiles.apy ? undefined : "text-trade-up"}
+        hint={readFailed || loading ? undefined : tiles.apyHint}
       />
     </VelordsStats>
   );
@@ -152,8 +200,8 @@ function Panel({ children }: { children: React.ReactNode }) {
   return <div className="max-w-md">{children}</div>;
 }
 
-function RewardsChart() {
-  return <VeLordsRewardsChart weeks={poolWeeks} selectedPeriod="3m" />;
+function RewardsChart({ rewards = evidenceRewards }: { rewards?: PoolRewards }) {
+  return <VeLordsRewardsChart rewards={rewards} selectedPeriod="3m" />;
 }
 
 function SourcesAndLocks() {
@@ -178,7 +226,11 @@ function ViewTabs({ defaultView = "breakdown" }: { defaultView?: VelordsView }) 
         <SourcesAndLocks />
       </TabsContent>
       <TabsContent value="trends">
-        <VelordsTrendsPanel rewardsWeekly={rewardsWeekly} lockWeekly={locks} />
+        <VelordsTrendsPanel
+          pool={evidenceRewards}
+          rewardsWeekly={rewardsWeekly}
+          lockWeekly={locks}
+        />
       </TabsContent>
     </Tabs>
   );
@@ -234,6 +286,18 @@ export const MetricsLoading: Story = { render: () => <Stats loading /> };
 export const MetricsReadFailed: Story = {
   render: () => <Stats readFailed tvl={UNKNOWN_VALUE} />,
 };
+export const MetricsFewerThanFourFinalWeeks: Story = {
+  name: "Metrics · fewer than four final weeks",
+  render: () => <Stats weeks={evidenceWeeks.slice(-3)} />,
+};
+export const MetricsApyNoSupply: Story = {
+  name: "Metrics · APY hint, week paid into no supply",
+  render: () => <Stats weeks={noSupplyWeeks} />,
+};
+export const MetricsApyNotRecorded: Story = {
+  name: "Metrics · APY hint, supply not recorded yet",
+  render: () => <Stats weeks={notRecordedWeeks} />,
+};
 
 export const TabsBreakdown: Story = {
   name: "Tabs · Breakdown",
@@ -263,6 +327,33 @@ export const Position: Story = {
   render: () => (
     <div className="max-w-md">
       <VelordsPosition {...position} />
+    </div>
+  ),
+};
+export const PositionZero: Story = {
+  name: "Position · 0 LORDS",
+  render: () => (
+    <div className="max-w-md">
+      <VelordsPosition
+        {...position}
+        rewards={personalRewards(
+          [poolWeek("2026-11-19T00:00:00Z", "0", "16855788.9")],
+          parseEther("84120"),
+          lordsSupply,
+        )}
+      />
+    </div>
+  ),
+};
+export const PositionDust: Story = {
+  name: "Position · <0.01 LORDS",
+  render: () => (
+    <div className="max-w-md">
+      <VelordsPosition
+        {...position}
+        balance="0.001"
+        rewards={personalRewards(evidenceWeeks, parseEther("0.001"), lordsSupply)}
+      />
     </div>
   ),
 };
@@ -403,23 +494,107 @@ export const RewardsPanelSubmitting: Story = {
   ),
 };
 
-export const Chart: Story = { render: () => <RewardsChart /> };
+export const Chart: Story = {
+  name: "Chart · provisional current week",
+  render: () => <RewardsChart />,
+};
+export const ChartFinal: Story = {
+  name: "Chart · every week final",
+  render: () => <RewardsChart rewards={allFinal} />,
+};
+export const ChartPastWeekOpen: Story = {
+  name: "Chart · provisional past week",
+  render: () => <RewardsChart rewards={pastWeekOpen} />,
+};
+export const ChartZeroWeek: Story = {
+  name: "Chart · zero week",
+  render: () => <RewardsChart rewards={zeroWeek} />,
+};
 export const ChartLoading: Story = {
+  name: "Chart · loading",
   render: () => <VeLordsRewardsChart isLoading selectedPeriod="3m" />,
 };
 export const ChartEmpty: Story = {
+  name: "Chart · empty",
+  render: () => <RewardsChart rewards={noPool} />,
+};
+export const ChartError: Story = {
+  name: "Chart · pool error",
+  render: () => <VeLordsRewardsChart isError selectedPeriod="3m" />,
+};
+
+export const TrendsMomentum: Story = {
+  name: "Trends · momentum and cumulative",
   render: () => (
-    <VeLordsRewardsChart
-      weeks={poolWeeks.map((w) => ({ ...w, tokensWei: "0" }))}
-      selectedPeriod="3m"
+    <VelordsTrendsPanel
+      pool={evidenceRewards}
+      rewardsWeekly={rewardsWeekly}
+      lockWeekly={locks}
     />
   ),
 };
-export const ChartError: Story = {
+export const TrendsCumulativeTwoOpen: Story = {
+  name: "Trends · cumulative with two open weeks",
   render: () => (
-    <VeLordsRewardsChart
-      errorMessage="Could not read the reward pool. Try again in a minute."
-      selectedPeriod="3m"
+    <VelordsTrendsPanel
+      pool={rolloverRewards}
+      rewardsWeekly={rewardsWeekly}
+      lockWeekly={locks}
+    />
+  ),
+};
+export const TrendsBurnOnlyEmpty: Story = {
+  name: "Trends · burn-only empty state, filtered",
+  render: () => (
+    <VelordsTrendsPanel
+      pool={evidenceRewards}
+      rewardsWeekly={burnEmpty}
+      lockWeekly={locks}
+      sourceFilter="Game + Marketplace Fees"
+    />
+  ),
+};
+export const TrendsBurnError: Story = {
+  name: "Trends · burn table failed",
+  render: () => (
+    <VelordsTrendsPanel
+      pool={evidenceRewards}
+      rewardsWeekly={[]}
+      lockWeekly={locks}
+      burnStatus={{ isError: true }}
+    />
+  ),
+};
+export const TrendsPoolError: Story = {
+  name: "Trends · pool failed",
+  render: () => (
+    <VelordsTrendsPanel
+      rewardsWeekly={rewardsWeekly}
+      lockWeekly={locks}
+      poolStatus={{ isError: true }}
+    />
+  ),
+};
+export const TrendsLockError: Story = {
+  name: "Trends · lock table failed",
+  render: () => (
+    <VelordsTrendsPanel
+      pool={evidenceRewards}
+      rewardsWeekly={rewardsWeekly}
+      lockWeekly={[]}
+      lockStatus={{ isError: true }}
+    />
+  ),
+};
+export const TrendsAllFailed: Story = {
+  name: "Trends · all three failed",
+  render: () => (
+    <VelordsTrendsPanel
+      rewardsWeekly={[]}
+      lockWeekly={[]}
+      poolStatus={{ isError: true }}
+      burnStatus={{ isError: true }}
+      lockStatus={{ isError: true }}
     />
   ),
 };
@@ -456,12 +631,27 @@ export const SourcesLoading: Story = {
     <VelordsSourceBreakdown data={[]} isLoading addressUrl={addressUrl} />
   ),
 };
+export const SourcesError: Story = {
+  render: () => <VelordsSourceBreakdown data={[]} isError addressUrl={addressUrl} />,
+};
+export const SourcesFiltered: Story = {
+  render: () => (
+    <VelordsSourceBreakdown
+      data={sources.slice(0, 1)}
+      addressUrl={addressUrl}
+      filterLabel="Game + Marketplace Fees"
+    />
+  ),
+};
 export const SourcesEmpty: Story = {
   render: () => <VelordsSourceBreakdown data={[]} addressUrl={addressUrl} />,
 };
 
 export const Locks: Story = {
   render: () => <VelordsLockActivity data={locks} />,
+};
+export const LocksError: Story = {
+  render: () => <VelordsLockActivity data={[]} isError />,
 };
 export const LocksEmpty: Story = {
   render: () => <VelordsLockActivity data={[]} />,

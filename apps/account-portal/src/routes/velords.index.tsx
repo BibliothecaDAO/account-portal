@@ -20,11 +20,11 @@ import {
 } from "@/lib/getVeLordsAnalytics";
 import { getVelordsPoolRewardsQueryOptions } from "@/lib/getVeLordsPoolRewards";
 import {
-  estimatedWeeklyRewards,
-  fourWeekRewardsWei,
-  lastWeekRewardsWei,
-  trailingApyPercent,
+  fourFinalWeeksRange,
+  personalRewards,
+  poolTiles,
 } from "@/lib/velords-pool";
+import { getVelordsSourceLabel } from "@/lib/velords-sources";
 import {
   buildVelordsSummary,
   formatTvlDisplay,
@@ -33,12 +33,10 @@ import {
   UNKNOWN_VALUE,
 } from "@/lib/velords-utils";
 import { seo } from "@/utils/seo";
-import { formatNumber } from "@/utils/utils";
 import { useAccount, useExplorer } from "@starknet-start/react";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { Copy, Link2 } from "lucide-react";
-import { formatUnits } from "viem";
 
 type VelordsPeriod = "3m" | "6m" | "1y";
 
@@ -65,17 +63,6 @@ const VelordsTrendsPanel = lazy(() =>
 
 function parsePeriod(period: unknown): VelordsPeriod {
   return period === "6m" || period === "1y" ? period : "3m";
-}
-
-function formatWeiAmount(
-  value?: bigint,
-  maximumFractionDigits = 0,
-): string | undefined {
-  if (value === undefined) return undefined;
-  return formatNumber(
-    Number(formatUnits(value, 18)),
-    maximumFractionDigits,
-  );
 }
 
 export const Route = createFileRoute("/velords/")({
@@ -130,6 +117,8 @@ function RouteComponent() {
     tvl,
     isTVLLoading,
     userBalance,
+    userBalanceRaw,
+    totalSupplyRaw,
     userSharePercent,
     userLocked,
     isTotalSupplyError,
@@ -138,23 +127,21 @@ function RouteComponent() {
   const sourceAddressUrl = (sender: string) => explorer.contract(sender);
 
   const poolWeeks = poolQuery.data?.weeks;
-  const apyPercent = poolWeeks ? trailingApyPercent(poolWeeks) : undefined;
-  const estimatedRewards = poolWeeks
-    ? estimatedWeeklyRewards(poolWeeks, userSharePercent)
-    : undefined;
+  const tiles = poolWeeks ? poolTiles(poolWeeks) : undefined;
 
-  const rewardsLastWeek = knownOrUnknown(
-    poolWeeks ? formatWeiAmount(lastWeekRewardsWei(poolWeeks)) : undefined,
+  const rewardsFinalWeek = knownOrUnknown(
+    tiles?.finalWeek?.lords,
     poolQuery.isLoading,
   );
   const rewards4Weeks = knownOrUnknown(
-    poolWeeks ? formatWeiAmount(fourWeekRewardsWei(poolWeeks)) : undefined,
+    tiles?.fourWeeks?.lords,
     poolQuery.isLoading,
   );
-  const apyDisplay = knownOrUnknown(
-    apyPercent === undefined ? undefined : formatNumber(apyPercent, 2),
-    poolQuery.isLoading,
-  );
+  const apyDisplay = knownOrUnknown(tiles?.apy?.percent, poolQuery.isLoading);
+  const rewards = personalRewards(poolWeeks, userBalanceRaw, totalSupplyRaw);
+  const filterLabel = search.source
+    ? getVelordsSourceLabel(search.source)
+    : undefined;
   const tvlDisplay = formatTvlDisplay(tvl, isTVLLoading);
 
   const handleTimePeriodChange = (period: VelordsPeriod) => {
@@ -164,6 +151,10 @@ function RouteComponent() {
         period,
       }),
     });
+  };
+
+  const handleClearSourceFilter = () => {
+    void navigate({ search: (prev) => ({ ...prev, source: undefined }) });
   };
 
   const handleViewChange = (view: string) => {
@@ -179,21 +170,20 @@ function RouteComponent() {
     try {
       await navigator.clipboard.writeText(window.location.href);
       toast({ description: "veLords dashboard link copied." });
-    } catch (error) {
+    } catch {
       toast({
         variant: "destructive",
-        description:
-          error instanceof Error ? error.message : "Unable to copy link.",
+        description: "Unable to copy link.",
       });
     }
   };
 
   const handleCopySummary = async () => {
     const summary = buildVelordsSummary({
-      period: selectedPeriod,
       tvl: tvlDisplay,
       lordsLocked,
       rewards4Weeks,
+      rewardsRange: poolWeeks ? fourFinalWeeksRange(poolWeeks, " to ") : undefined,
       apyPercent: apyDisplay,
       date: new Date().toISOString().slice(0, 10),
     });
@@ -201,11 +191,10 @@ function RouteComponent() {
     try {
       await navigator.clipboard.writeText(summary);
       toast({ description: "veLords summary copied." });
-    } catch (error) {
+    } catch {
       toast({
         variant: "destructive",
-        description:
-          error instanceof Error ? error.message : "Unable to copy summary.",
+        description: "Unable to copy summary.",
       });
     }
   };
@@ -243,13 +232,15 @@ function RouteComponent() {
         <MetricCard compact label="TVL" value={tvlDisplay ?? <MetricValueSkeleton />} />
         <MetricCard
           compact
-          label="Rewards · last week (LORDS)"
-          value={rewardsLastWeek ?? <MetricValueSkeleton />}
+          label="Final week (LORDS)"
+          value={rewardsFinalWeek ?? <MetricValueSkeleton />}
+          hint={tiles?.finalWeek?.hint}
         />
         <MetricCard
           compact
-          label="Rewards · 4 weeks (LORDS)"
+          label="4 final weeks (LORDS)"
           value={rewards4Weeks ?? <MetricValueSkeleton />}
+          hint={tiles?.fourWeeks?.hint}
         />
         <MetricCard
           compact
@@ -264,6 +255,7 @@ function RouteComponent() {
             )
           }
           valueClassName={apyDisplay === UNKNOWN_VALUE ? undefined : "text-trade-up"}
+          hint={tiles?.apyHint}
         />
       </VelordsStats>
 
@@ -272,14 +264,10 @@ function RouteComponent() {
           <Suspense fallback={<Skeleton className="h-96 w-full rounded-xl" />}>
             <VeLordsRewardsChart
               selectedPeriod={selectedPeriod}
-              weeks={poolWeeks}
+              rewards={poolQuery.data}
               onTimePeriodChange={handleTimePeriodChange}
               isLoading={poolQuery.isLoading}
-              errorMessage={
-                poolQuery.error instanceof Error
-                  ? poolQuery.error.message
-                  : undefined
-              }
+              isError={poolQuery.isError}
             />
           </Suspense>
 
@@ -298,11 +286,15 @@ function RouteComponent() {
                   <VelordsSourceBreakdown
                     data={rewardsSeriesQuery.data?.sources ?? []}
                     isLoading={rewardsSeriesQuery.isLoading}
+                    isError={rewardsSeriesQuery.isError}
                     addressUrl={sourceAddressUrl}
+                    filterLabel={filterLabel}
+                    onClearFilter={handleClearSourceFilter}
                   />
                   <VelordsLockActivity
                     data={lockActivityQuery.data?.weekly ?? []}
                     isLoading={lockActivityQuery.isLoading}
+                    isError={lockActivityQuery.isError}
                   />
                 </div>
               </div>
@@ -312,10 +304,15 @@ function RouteComponent() {
                 fallback={<Skeleton className="h-160 w-full rounded-xl" />}
               >
                 <VelordsTrendsPanel
+                  pool={poolQuery.data}
+                  period={selectedPeriod}
                   rewardsWeekly={rewardsSeriesQuery.data?.weekly ?? []}
                   lockWeekly={lockActivityQuery.data?.weekly ?? []}
-                  isRewardsLoading={rewardsSeriesQuery.isLoading}
-                  isLocksLoading={lockActivityQuery.isLoading}
+                  poolStatus={poolQuery}
+                  burnStatus={rewardsSeriesQuery}
+                  lockStatus={lockActivityQuery}
+                  sourceFilter={filterLabel}
+                  onClearSourceFilter={handleClearSourceFilter}
                 />
               </Suspense>
             </TabsContent>
@@ -332,11 +329,7 @@ function RouteComponent() {
                 ? new Date(userLocked.unlockTime * 1000).toLocaleDateString()
                 : undefined
             }
-            estimatedWeeklyRewards={
-              estimatedRewards !== undefined
-                ? `~${formatNumber(estimatedRewards, 2)} LORDS`
-                : undefined
-            }
+            rewards={rewards}
           />
           <Suspense fallback={<Skeleton className="h-80 w-full rounded-xl" />}>
             <StakeLords />

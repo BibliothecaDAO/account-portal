@@ -2,19 +2,23 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { parseEther } from "viem";
 
+import { evidenceRewards, poolWeek, rolloverRewards } from "@/lib/velords-pool.fixtures";
+import type { PoolRewards } from "@/lib/velords-pool";
+
 import { Route } from "./velords.index";
 
-const e18 = (lords: string) => parseEther(lords).toString();
-const poolWeek = (week: string, lords: string, inProgress = false) => ({
-  week,
-  tokensWei: e18(lords),
-  veSupplyWei: e18("10000000"),
-  inProgress,
-});
+interface Query {
+  data?: unknown;
+  isLoading?: boolean;
+  isError?: boolean;
+}
 
 const mocks = vi.hoisted(() => ({
   velordsData: {} as Record<string, unknown>,
-  pool: {} as { data?: { weeks: unknown[] }; isLoading?: boolean; isError?: boolean },
+  search: {} as Record<string, unknown>,
+  pool: {} as Query,
+  burn: {} as Query,
+  lock: {} as Query,
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -22,15 +26,13 @@ vi.mock("@tanstack/react-router", () => ({
     ...options,
     options,
     useNavigate: () => vi.fn(),
-    useSearch: () => ({ period: "3m", view: "breakdown" }),
+    useSearch: () => mocks.search,
   }),
   Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a>,
 }));
 vi.mock("@tanstack/react-query", () => ({
-  useQuery: (options?: { kind?: string }) =>
-    options?.kind === "pool"
-      ? mocks.pool
-      : { data: { weekly: [], sources: [] }, isLoading: false, isError: false },
+  useQuery: (options?: { kind?: "pool" | "burn" | "lock" }) =>
+    options?.kind ? mocks[options.kind] : { isLoading: false, isError: false },
   QueryClient: vi.fn(),
 }));
 vi.mock("@starknet-start/react", () => ({
@@ -42,8 +44,8 @@ vi.mock("@/hooks/use-velords-data", () => ({
 }));
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: vi.fn() }) }));
 vi.mock("@/lib/getVeLordsAnalytics", () => ({
-  getVelordsRewardsSeriesQueryOptions: vi.fn(),
-  getVelordsLockActivityQueryOptions: vi.fn(),
+  getVelordsRewardsSeriesQueryOptions: () => ({ kind: "burn" }),
+  getVelordsLockActivityQueryOptions: () => ({ kind: "lock" }),
 }));
 vi.mock("@/lib/getVeLordsPoolRewards", () => ({
   getVelordsPoolRewardsQueryOptions: () => ({ kind: "pool" }),
@@ -52,38 +54,58 @@ vi.mock("@/lib/velords-sources", () => ({
   getVelordsSourceLabel: (sender: string) => sender,
 }));
 
-function metrics() {
-  const Page = (Route as unknown as { options: { component: React.FC } }).options
-    .component;
-  const html = renderToStaticMarkup(<Page />);
-  const start = html.indexOf('aria-label="veLords metrics"');
-  return html.slice(start, html.indexOf("</section>", start));
+const BURNER = "0x045c587318c9ebcf2fbe21febf288ee2e3597a21cd48676005a5770a50d433c5";
+const burnWeekly = [
+  {
+    week: "2026-11-05",
+    totalWei: parseEther("650").toString(),
+    txCount: 1,
+    bySender: { [BURNER]: parseEther("650").toString() },
+  },
+];
+const lockWeekly = [{ week: "2026-11-26", updates: 4, uniqueWallets: 3 }];
+
+type Page = React.FC;
+const Page = (Route as unknown as { options: { component: Page } }).options.component;
+
+/**
+ * The chart and the Trends panel load lazily. The first render starts the loads and shows their
+ * fallbacks; once they settle, the same page renders its real cards.
+ */
+async function renderPage() {
+  renderToStaticMarkup(<Page />);
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  return renderToStaticMarkup(<Page />);
 }
 
-/** Five pool weeks; the last is still open, so last week is 2,000 and the four weeks sum to 2,800. */
-const poolWeeks = [
-  poolWeek("2026-11-05", "300"),
-  poolWeek("2026-11-12", "500"),
-  poolWeek("2026-11-19", "0"),
-  poolWeek("2026-11-26", "2000"),
-  poolWeek("2026-12-03", "9999", true),
-];
-
+const metrics = (html: string) => {
+  const start = html.indexOf('aria-label="veLords metrics"');
+  return html.slice(start, html.indexOf("</section>", start));
+};
 const skeletons = (html: string) => html.split('data-slot="skeleton"').length - 1;
+const dashes = (html: string) => html.split(">—<").length - 1;
 
 const { validateSearch } = (
   Route as unknown as {
     options: {
-      validateSearch: (search: Record<string, unknown>) => { view: string };
+      validateSearch: (search: Record<string, unknown>) => { view: string; source?: string };
     };
   }
 ).options;
 
-describe("veLORDS views", () => {
-  beforeEach(() => {
-    mocks.velordsData = { isTVLLoading: true };
-  });
+const ready = (data: unknown): Query => ({ data, isLoading: false, isError: false });
+const failed: Query = { isLoading: false, isError: true };
+const pool = (rewards: PoolRewards) => ready(rewards);
 
+beforeEach(() => {
+  mocks.velordsData = { isTVLLoading: true };
+  mocks.search = { period: "3m", view: "breakdown" };
+  mocks.pool = pool(evidenceRewards);
+  mocks.burn = ready({ weekly: burnWeekly, sources: [] });
+  mocks.lock = ready({ weekly: lockWeekly });
+});
+
+describe("veLords views", () => {
   it.each(["overview", "sources", "locks", "breakdown", "nonsense", undefined])(
     "lands ?view=%s on Breakdown",
     (view) => {
@@ -91,69 +113,270 @@ describe("veLORDS views", () => {
     },
   );
 
-  it("keeps Trends", () => {
-    expect(validateSearch({ view: "trends" }).view).toBe("trends");
+  it("keeps Trends and the burn-only source filter", () => {
+    expect(validateSearch({ view: "trends", source: BURNER })).toMatchObject({
+      view: "trends",
+      source: BURNER,
+    });
   });
 
-  it("offers Breakdown and Trends, with Breakdown holding sources and locks", () => {
-    const Page = (Route as unknown as { options: { component: React.FC } }).options
-      .component;
-    const html = renderToStaticMarkup(<Page />);
+  it("offers Breakdown and Trends, with Breakdown holding sources and locks", async () => {
+    const html = await renderPage();
     const tabs = [...html.matchAll(/role="tab"[^>]*>([^<]+)</g)].map((m) => m[1]);
 
     expect(tabs).toEqual(["Breakdown", "Trends"]);
-    expect(html).toContain("Reward sources");
+    expect(html).toContain("Burn-routed rewards by source");
     expect(html).toContain("Lock activity");
   });
 });
 
-describe("veLORDS metrics", () => {
-  beforeEach(() => {
-    mocks.velordsData = { isTVLLoading: true };
-    mocks.pool = { data: { weeks: poolWeeks }, isLoading: false, isError: false };
+describe("veLords tiles", () => {
+  it("wait for the pool, not for the contract reads, and read '—' when it fails", async () => {
+    mocks.pool = { isLoading: true };
+    expect(skeletons(metrics(await renderPage()))).toBe(6);
+
+    mocks.pool = failed;
+    const html = metrics(await renderPage());
+    expect(skeletons(html)).toBe(3);
+    expect(dashes(html)).toBe(3);
   });
 
-  it("waits while the contract reads are pending", () => {
-    expect(skeletons(metrics())).toBe(3);
-  });
+  it("show the final week and the four final weeks, each with its dates", async () => {
+    const html = metrics(await renderPage());
 
-  it("shows what the pool paid, from the pool's weeks", () => {
-    const html = metrics();
-
-    expect(html).toContain("Rewards · last week (LORDS)");
-    expect(html).toContain("Rewards · 4 weeks (LORDS)");
+    expect(html).toContain("Final week (LORDS)");
+    expect(html).toContain(">2,186<");
+    expect(html).toContain("Nov 26 – Dec 3");
+    expect(html).toContain("4 final weeks (LORDS)");
+    expect(html).toContain(">3,361<");
+    expect(html).toContain("Nov 5 – Dec 3");
+    expect(html).toContain(">0.26%<");
+    expect(html).toContain("Same 4 weeks, Nov 5 – Dec 3");
     expect(html).not.toContain("7d");
     expect(html).not.toContain("30d");
-    expect(html).toContain(">2,000<");
-    expect(html).toContain(">2,800<");
-    expect(html).toContain(">0.36%<");
   });
 
-  it("waits for the pool, and shows unknown when it fails", () => {
-    mocks.pool = { isLoading: true };
-    expect(skeletons(metrics())).toBe(6);
+  it("read '—' for the four-week figures when fewer than four weeks are final", async () => {
+    mocks.pool = pool({
+      ...evidenceRewards,
+      weeks: evidenceRewards.weeks.slice(-3),
+    });
+    const html = metrics(await renderPage());
 
-    mocks.pool = { isLoading: false, isError: true };
-    const html = metrics();
-    expect(skeletons(html)).toBe(3);
-    expect(html.split(">—<").length - 1).toBe(3);
+    expect(html).toContain(">2,186<");
+    expect(dashes(html)).toBe(2);
+    expect(html).not.toContain("Nov 5 – Dec 3");
   });
 
-  it("shows unknown, not an endless skeleton, when the reads fail", () => {
-    mocks.velordsData = {
-      isTVLLoading: false,
-      isTotalSupplyError: true,
-      isLordsLockedError: true,
-    };
+  it("explain a '—' APY: a week that paid into no supply", async () => {
+    mocks.pool = pool({
+      ...evidenceRewards,
+      weeks: [
+        poolWeek("2026-11-05T00:00:00Z", "100", "0"),
+        poolWeek("2026-11-12T00:00:00Z", "0", "100"),
+        poolWeek("2026-11-19T00:00:00Z", "0", "100"),
+        poolWeek("2026-11-26T00:00:00Z", "0", "100"),
+      ],
+    });
+    const html = metrics(await renderPage());
 
-    const html = metrics();
-    expect(skeletons(html)).toBe(0);
-    expect(html.split(">—<").length - 1).toBe(3);
+    expect(html).toContain("No veLords supply in Nov 5 – Nov 12, so no APY.");
+    expect(html).toContain(">100<");
   });
 
-  it("does not let one failed read clear the other's skeleton", () => {
-    mocks.velordsData = { isTVLLoading: true, isLordsLockedError: true };
+  it("explain a '—' APY: a week whose supply is not recorded yet", async () => {
+    mocks.pool = pool({
+      ...evidenceRewards,
+      weeks: [
+        poolWeek("2026-11-05T00:00:00Z", "10", "100"),
+        poolWeek("2026-11-12T00:00:00Z", "10", "100"),
+        poolWeek("2026-11-19T00:00:00Z", "10", "100"),
+        poolWeek("2026-11-26T00:00:00Z", "10", null),
+      ],
+    });
 
-    expect(skeletons(metrics())).toBe(2);
+    expect(metrics(await renderPage())).toContain("Supply not recorded yet for Nov 26 – Dec 3.");
+  });
+
+  it("show 0% for four weeks that allocated nothing into a supply", async () => {
+    mocks.pool = pool({
+      ...evidenceRewards,
+      weeks: ["05", "12", "19", "26"].map((day, i) =>
+        poolWeek(`2026-11-${day}T00:00:00Z`, "0", String(100 + i)),
+      ),
+    });
+
+    expect(metrics(await renderPage())).toContain(">0%<");
+  });
+});
+
+/** The text of the personal row's value cell. */
+const personalValue = (html: string) =>
+  /Last final week at your share<\/dt><dd[^>]*><div[^>]*>(?:<span[^>]*>)?([^<]*)</.exec(html)?.[1];
+
+describe("personal row", () => {
+  const balances = (userBalanceRaw: bigint | undefined, totalSupplyRaw: bigint | undefined) => {
+    mocks.velordsData = { isTVLLoading: true, userBalanceRaw, totalSupplyRaw };
+  };
+
+  it("shows the share of the latest final week, with that week under it", async () => {
+    balances(parseEther("1000"), parseEther("16673638"));
+    const html = await renderPage();
+
+    expect(html).toContain("Last final week at your share");
+    expect(html).toContain(">~0.13 LORDS<");
+    expect(html).toContain(">Nov 26 – Dec 3<");
+  });
+
+  it("shows <0.01 LORDS for dust, 0 LORDS for an empty week, and — with no wallet", async () => {
+    balances(parseEther("0.001"), parseEther("16673638"));
+    expect(await renderPage()).toContain(">&lt;0.01 LORDS<");
+
+    mocks.pool = pool({
+      ...evidenceRewards,
+      weeks: [poolWeek("2026-11-19T00:00:00Z", "0", "16855788.9"), ...evidenceRewards.weeks.slice(-1)],
+    });
+    balances(parseEther("1000"), parseEther("16673638"));
+    expect(await renderPage()).toContain(">0 LORDS<");
+
+    balances(undefined, parseEther("16673638"));
+    expect(personalValue(await renderPage())).toBe("—");
+  });
+
+  it("shows — when the pool could not be read", async () => {
+    balances(parseEther("1000"), parseEther("16673638"));
+    mocks.pool = failed;
+
+    expect(personalValue(await renderPage())).toBe("—");
+  });
+});
+
+describe("the chart", () => {
+  it("explains weeks that can still grow, and says so in its legend", async () => {
+    const html = await renderPage();
+
+    expect(html).toContain("Weeks run Thursday to Thursday, UTC. Hatched weeks can still grow.");
+    expect(html).toContain("LORDS allocated");
+    expect(html).toContain("Still growing");
+    expect(html).toContain("APY %");
+  });
+
+  it("leaves out the hatch note when every week is final", async () => {
+    mocks.pool = pool({ ...evidenceRewards, weeks: evidenceRewards.weeks.slice(0, 12) });
+    const html = await renderPage();
+
+    expect(html).toContain("Weeks run Thursday to Thursday, UTC.");
+    expect(html).not.toContain("Hatched weeks can still grow.");
+  });
+});
+
+describe("one failed input", () => {
+  const POOL_COPY = "Pool rewards could not be read. Reload the page to try again.";
+  const BURN_COPY = "Sources could not be loaded. Reload the page to try again.";
+  const LOCK_COPY = "Lock activity could not be loaded. Reload the page to try again.";
+  const TRENDS_COPY = "Trends could not be loaded. Reload the page to try again.";
+
+  it("on the pool shows its error on the chart and '—' in the tiles, and nowhere else", async () => {
+    mocks.pool = failed;
+    const html = await renderPage();
+
+    expect(html).toContain(POOL_COPY);
+    expect(html).not.toContain(BURN_COPY);
+    expect(html).not.toContain(LOCK_COPY);
+    expect(html).toContain("Burn-routed rewards by source");
+    expect(html).toContain(">Nov 26<");
+  });
+
+  it("on the burn table shows only the burn cards' error, and keeps the chart and tiles", async () => {
+    mocks.burn = failed;
+    const html = await renderPage();
+
+    expect(html).toContain(BURN_COPY);
+    expect(html).not.toContain(POOL_COPY);
+    expect(html).not.toContain(LOCK_COPY);
+    expect(metrics(html)).toContain(">2,186<");
+    expect(html).toContain("Hatched weeks can still grow.");
+  });
+
+  it("on the lock table shows its own words, never 'No lock activity'", async () => {
+    mocks.lock = failed;
+    const html = await renderPage();
+
+    expect(html).toContain(LOCK_COPY);
+    expect(html).not.toContain("No lock activity");
+    expect(html).not.toContain(BURN_COPY);
+    expect(html).not.toContain(POOL_COPY);
+  });
+
+  it("on Trends puts each failure on the cards that read it, titles kept", async () => {
+    mocks.search = { period: "3m", view: "trends" };
+    mocks.burn = failed;
+    const html = await renderPage();
+
+    expect(html.split(BURN_COPY).length - 1).toBe(2);
+    expect(html).toContain("Source Share Over Time (burn-routed only)");
+    expect(html).toContain("Source Concentration (burn-routed only)");
+    expect(html).toContain("Rewards Momentum");
+    expect(html).toContain("Allocated Sep 10 – Dec 10 (3m): 23,592 LORDS + 1,662.7 LORDS still growing");
+    expect(html).not.toContain(TRENDS_COPY);
+  });
+
+  it("on Trends says 'Trends could not be loaded' only when all three inputs fail", async () => {
+    mocks.search = { period: "3m", view: "trends" };
+    mocks.pool = failed;
+    mocks.burn = failed;
+    mocks.lock = failed;
+    const html = await renderPage();
+
+    expect(html).toContain(TRENDS_COPY);
+    expect(html).not.toContain(BURN_COPY);
+
+    mocks.lock = ready({ weekly: lockWeekly });
+    const two = await renderPage();
+    expect(two).not.toContain(TRENDS_COPY);
+    expect(two).toContain(POOL_COPY);
+    expect(two).toContain(BURN_COPY);
+  });
+
+  it("never prints a thrown error's own message", async () => {
+    mocks.pool = { isLoading: false, isError: true, data: undefined, error: new Error("rpc secret detail") } as Query;
+
+    expect(await renderPage()).not.toContain("rpc secret detail");
+  });
+});
+
+describe("Trends", () => {
+  beforeEach(() => {
+    mocks.search = { period: "3m", view: "trends", source: BURNER };
+  });
+
+  it("shows the pool's allocation when no burn row exists, with the burn-only empty state and the filter line", async () => {
+    mocks.burn = ready({ weekly: [{ week: "2026-11-05", totalWei: "0", txCount: 0, bySender: {} }], sources: [] });
+    const html = await renderPage();
+
+    expect(html).toContain("Allocated Sep 10 – Dec 10 (3m): 23,592 LORDS + 1,662.7 LORDS still growing");
+    expect(html.split("No burn-routed LORDS in this period.").length - 1).toBe(2);
+    expect(html).toContain(`Filtered to ${BURNER}. The chart and tiles show all pool rewards.`);
+    expect(html).toContain(">Clear filter<");
+    expect(html).toContain("4-week average (final weeks)");
+    expect(html).toContain("Still growing");
+  });
+
+  it("renames the series, drops the projection and says the burn views are burn-routed only", async () => {
+    const html = await renderPage();
+
+    expect(html).not.toContain("Projected period total");
+    expect(html).not.toContain("Weekly Rewards");
+    expect(html).toContain("LORDS allocated");
+    expect(html).toContain("Source Share Over Time (burn-routed only)");
+    expect(html).toContain("Source Concentration (burn-routed only)");
+  });
+
+  it("names the weeks of the cumulative curve, and the open ones across a rollover", async () => {
+    mocks.pool = pool(rolloverRewards);
+    const html = await renderPage();
+
+    expect(html).toContain("Allocated Sep 10 – Dec 17 (3m): 23,592 LORDS + 1,702.7 LORDS still growing");
+    expect(html).toContain("Cumulative LORDS allocated");
   });
 });

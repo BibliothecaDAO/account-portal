@@ -9,6 +9,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { getVelordsSourceLabel } from "@/lib/velords-sources";
+import { BURN_ERROR_COPY } from "./trends-copy";
+import { SourceFilterNote } from "./source-filter-note";
 import { formatCompact, formatNumber, shortenAddress } from "@/utils/utils";
 import { formatUnits } from "viem";
 
@@ -50,18 +52,34 @@ function SourceCell({
 export function VelordsSourceBreakdown({
   data,
   isLoading,
+  isError,
   addressUrl,
+  filterLabel,
+  onClearFilter,
 }: {
   data: SourceBreakdownItem[];
   isLoading?: boolean;
+  isError?: boolean;
   addressUrl: (address: string) => string;
+  /** The `source` filter's label, when it is set. */
+  filterLabel?: string;
+  onClearFilter?: () => void;
 }) {
   return (
     <SectionCard
-      title="Reward sources"
-      description="$LORDS sent through the pool's burn function this period."
+      title="Burn-routed rewards by source"
+      description="Only LORDS that arrived through the pool's burn are listed. LORDS sent straight to the pool have no recorded source, so these totals can be smaller than the chart."
     >
-      {isLoading ? (
+      {filterLabel && !isError ? (
+        <div className="mb-3">
+          <SourceFilterNote label={filterLabel} onClear={onClearFilter} />
+        </div>
+      ) : null}
+      {isError ? (
+        <p role="alert" className="text-destructive py-6 text-center text-sm">
+          {BURN_ERROR_COPY}
+        </p>
+      ) : isLoading ? (
         <div className="space-y-2">
           {Array.from({ length: 4 }, (_, i) => (
             <Skeleton key={i} className="h-10 w-full" />
@@ -69,7 +87,7 @@ export function VelordsSourceBreakdown({
         </div>
       ) : data.length === 0 ? (
         <p className="text-muted-foreground py-6 text-center text-sm">
-          No rewards source data for this period.
+          No burn-routed LORDS in this period.
         </p>
       ) : (
         <Table>
@@ -77,7 +95,7 @@ export function VelordsSourceBreakdown({
             <TableRow>
               <TableHead className="pl-0">Source</TableHead>
               <TableHead className="px-1.5 text-right">LORDS</TableHead>
-              <TableHead className="px-1.5 text-right">Share</TableHead>
+              <TableHead className="px-1.5 text-right">Share of listed</TableHead>
               <TableHead className="pr-0 pl-1.5 text-right">Txs</TableHead>
             </TableRow>
           </TableHeader>
