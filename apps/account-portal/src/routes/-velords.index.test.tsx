@@ -187,12 +187,18 @@ describe("veLords tiles", () => {
     ]);
   });
 
-  it("lay out neither group with a tile alone on a row", async () => {
+  it("lay out neither group with a tile alone beside an empty cell", async () => {
     const html = await renderPage();
+    const totals = group(html, "veLords staking totals");
+    const rewards = group(html, "veLords rewards");
 
-    // Three totals fill one row of three; four rewards are 2 × 2, then one row of four.
-    expect(group(html, "veLords staking totals")).toContain("grid-cols-3");
-    expect(group(html, "veLords rewards")).toContain("grid-cols-2 @2xl:grid-cols-4");
+    // Totals: two columns, TVL across the row, until three fit in one row.
+    expect(totals).toContain("grid-cols-2 @md:grid-cols-3");
+    expect(totals.match(/col-span-2 @md:col-span-1/g)).toHaveLength(1);
+    expect(totals).toMatch(/col-span-2 @md:col-span-1[^>]*>(?:(?!data-slot="card").)*TVL/);
+    // Rewards: 2 × 2, then one row of four.
+    expect(rewards).toContain("grid-cols-2 @2xl:grid-cols-4");
+    expect(rewards).not.toContain("col-span");
   });
 
   it("show Current Week next to them: what the pool has booked so far for the week that holds now", async () => {

@@ -6,6 +6,7 @@ import { VelordsSourceBreakdown } from "@/components/modules/velords/source-brea
 import { VelordsPosition } from "@/components/modules/velords/velords-position";
 import {
   MetricValueSkeleton,
+  TOTALS_LAST_TILE,
   VelordsStats,
 } from "@/components/modules/velords/velords-stats";
 import { Button } from "@/components/ui/button";
@@ -233,7 +234,12 @@ function RouteComponent() {
           label="LORDS locked"
           value={lordsLocked ?? (isLordsLockedError ? UNKNOWN_VALUE : <MetricValueSkeleton />)}
         />
-        <MetricCard compact label="TVL" value={tvlDisplay ?? <MetricValueSkeleton />} />
+        <MetricCard
+          compact
+          label="TVL"
+          value={tvlDisplay ?? <MetricValueSkeleton />}
+          className={TOTALS_LAST_TILE}
+        />
       </VelordsStats>
 
       <VelordsStats label="veLords rewards" group="rewards">

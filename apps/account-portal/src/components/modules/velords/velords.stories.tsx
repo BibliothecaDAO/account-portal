@@ -40,7 +40,7 @@ import { VelordsSourceBreakdown } from "./source-breakdown";
 import { StakeLordsView } from "./stake-lords";
 import { VelordsTrendsPanel } from "./trends-panel";
 import { VelordsPosition } from "./velords-position";
-import { MetricValueSkeleton, VelordsStats } from "./velords-stats";
+import { MetricValueSkeleton, TOTALS_LAST_TILE, VelordsStats } from "./velords-stats";
 
 const e18 = (n: number) => (BigInt(n) * 10n ** 18n).toString();
 
@@ -153,11 +153,11 @@ function Stats({
   const read = (value: string) => v(readFailed ? UNKNOWN_VALUE : value);
   const pool = (value: string | undefined) => v(readFailed ? undefined : value);
   return (
-    <>
+    <div className="flex flex-col gap-6">
     <VelordsStats label="veLords staking totals" group="totals">
       <MetricCard compact label="Voting power" value={read("13,600,000")} />
       <MetricCard compact label="LORDS locked" value={read("21,400,000")} />
-      <MetricCard compact label="TVL" value={v(tvl)} />
+      <MetricCard compact label="TVL" value={v(tvl)} className={TOTALS_LAST_TILE} />
     </VelordsStats>
     <VelordsStats label="veLords rewards" group="rewards">
       <MetricCard
@@ -186,7 +186,7 @@ function Stats({
         hint={readFailed || loading ? undefined : tiles.apyHint}
       />
     </VelordsStats>
-    </>
+    </div>
   );
 }
 
