@@ -645,6 +645,9 @@ describe("readPoolRewards", () => {
         read(pool, { provider: failing, startSeconds: sec("2025-12-11T00:00:00Z"), limiter: createRpcLimiter(6) }),
       ).rejects.toThrow("Contract not found");
 
+      // The queued calls would drain one by one afterward, so let them.
+      await new Promise((resolve) => setTimeout(resolve, 50));
+
       // Two cursor reads, then the seven weekly calls that had a slot before the first allocation failed.
       expect(started).toBe(9);
       expect(started).toBeLessThan(106);
