@@ -187,7 +187,7 @@ All formula implementations must be shared between KPI and chart usage paths.
 
 - `poolWeek`:
   - the reward pool's own week, starting Thursday 00:00 UTC: `floor(t / 604800) * 604800`. Every series on the page (pool, burn table, lock table) uses it.
-  - a week belongs to a period when it starts on or after the period's first day.
+  - a week belongs to a period when it starts on or after the period's first day, meaning the date: the period's start is taken as 00:00 UTC of its day, so a period that starts at noon on a Thursday holds that Thursday's week.
   - `allocationFinal`: `weekEnd <= get_last_token_time()`. The pool books LORDS only at a checkpoint (a claim, a burn or `checkpoint_token`), so an ended week can still grow until then.
   - `supplyReady`: `weekStart < get_time_cursor()`.
 
