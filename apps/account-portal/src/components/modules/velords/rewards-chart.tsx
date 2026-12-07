@@ -1,4 +1,5 @@
 import type { ChartConfig } from "@/components/ui/chart";
+import type { PoolWeek } from "@/lib/velords-pool";
 import { useMemo, useState } from "react";
 import LordsIcon from "@/components/icons/lords.svg?react";
 import {
@@ -12,8 +13,15 @@ import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { SectionCard } from "@/components/ui/section-card";
 import { toChartPoints } from "@/lib/velords-pool";
-import type { PoolWeek } from "@/lib/velords-pool";
-import { Bar, BarChart, CartesianGrid, Cell, Line, XAxis, YAxis } from "recharts";
+import {
+  Bar,
+  CartesianGrid,
+  Cell,
+  ComposedChart,
+  Line,
+  XAxis,
+  YAxis,
+} from "recharts";
 
 const compactFormatter = new Intl.NumberFormat("en-US", {
   notation: "compact",
@@ -66,7 +74,6 @@ export function VeLordsRewardsChart({
   return (
     <SectionCard
       title="LORDS rewards per week"
-      description="What the reward pool pays veLords holders each week, and the APY that implies."
       contentClassName="px-2 pb-4 sm:px-4"
       action={
         <RadioGroup
@@ -96,22 +103,24 @@ export function VeLordsRewardsChart({
         </RadioGroup>
       }
     >
-      <ChartContainer
-        config={chartConfig}
-        className="!aspect-auto h-80 w-full sm:h-96"
-      >
-        {errorMessage ? (
-          <div className="text-destructive p-6 text-sm">{errorMessage}</div>
-        ) : isLoading ? (
-          <div className="text-muted-foreground p-6 text-sm">
-            Loading chart data...
-          </div>
-        ) : !paidAnything ? (
-          <div className="text-muted-foreground p-6 text-sm">
-            The reward pool paid no $LORDS in this period.
-          </div>
-        ) : (
-          <BarChart
+      {errorMessage ? (
+        <p role="alert" className="text-destructive p-6 text-sm">
+          {errorMessage}
+        </p>
+      ) : isLoading ? (
+        <p className="text-muted-foreground p-6 text-sm">
+          Loading chart data...
+        </p>
+      ) : !paidAnything ? (
+        <p className="text-muted-foreground p-6 text-sm">
+          The reward pool paid no $LORDS in this period.
+        </p>
+      ) : (
+        <ChartContainer
+          config={chartConfig}
+          className="!aspect-auto h-80 w-full sm:h-96"
+        >
+          <ComposedChart
             data={points}
             margin={{ top: 8, right: 0, left: 0, bottom: 0 }}
           >
@@ -141,14 +150,14 @@ export function VeLordsRewardsChart({
                 <ChartTooltipContent
                   labelFormatter={(_, payload) => {
                     const point = payload[0]?.payload as
-                      | { week: string; inProgress: boolean }
-                      | undefined;
+                      { week: string; inProgress: boolean } | undefined;
                     return (
                       <>
                         Week of {point?.week}
                         {point?.inProgress ? (
                           <span className="text-muted-foreground block max-w-52 font-normal">
-                            In progress. The pool books $LORDS when someone claims, burns, or checkpoints.
+                            In progress. The pool books $LORDS when someone
+                            claims, burns, or checkpoints.
                           </span>
                         ) : null}
                       </>
@@ -187,9 +196,9 @@ export function VeLordsRewardsChart({
               fill="var(--color-apy)"
               activeDot={{ r: 8 }}
             />
-          </BarChart>
-        )}
-      </ChartContainer>
+          </ComposedChart>
+        </ChartContainer>
+      )}
     </SectionCard>
   );
 }
