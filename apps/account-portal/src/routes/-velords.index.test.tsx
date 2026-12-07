@@ -133,27 +133,49 @@ describe("veLords views", () => {
 describe("veLords tiles", () => {
   it("wait for the pool, not for the contract reads, and read '—' when it fails", async () => {
     mocks.pool = { isLoading: true };
-    expect(skeletons(metrics(await renderPage()))).toBe(6);
+    expect(skeletons(metrics(await renderPage()))).toBe(7);
 
     mocks.pool = failed;
     const html = metrics(await renderPage());
     expect(skeletons(html)).toBe(3);
-    expect(dashes(html)).toBe(3);
+    expect(dashes(html)).toBe(4);
   });
 
   it("show the final week and the four final weeks, each with its dates", async () => {
     const html = metrics(await renderPage());
 
-    expect(html).toContain("Final week (LORDS)");
+    expect(html).toContain("Rewards · Last Week (LORDS)");
     expect(html).toContain(">2,186<");
     expect(html).toContain("Nov 26 – Dec 3");
-    expect(html).toContain("4 final weeks (LORDS)");
+    expect(html).toContain("Rewards · Last 4 Weeks (LORDS)");
     expect(html).toContain(">3,361<");
     expect(html).toContain("Nov 5 – Dec 3");
     expect(html).toContain(">0.26%<");
     expect(html).toContain("Same 4 weeks, Nov 5 – Dec 3");
+    expect(html).toContain("Trailing APY · 4w");
     expect(html).not.toContain("7d");
     expect(html).not.toContain("30d");
+  });
+
+  it("show Current Week next to them: what the pool has booked so far for the week that holds now", async () => {
+    const html = metrics(await renderPage());
+
+    expect(html).toContain("Current Week");
+    expect(html).toContain(">1,662.7<");
+    expect(html).toContain("Dec 3 – Dec 10 · still growing");
+  });
+
+  it("read Current Week as '—' when the pool read fails, and as a skeleton while it loads", async () => {
+    mocks.pool = failed;
+    const failedHtml = metrics(await renderPage());
+    expect(failedHtml).toContain("Current Week");
+    expect(failedHtml).not.toContain("still growing");
+    expect(failedHtml).not.toContain("1,662.7");
+
+    mocks.pool = { isLoading: true };
+    const loadingHtml = metrics(await renderPage());
+    expect(loadingHtml).toContain("Current Week");
+    expect(loadingHtml).not.toContain("still growing");
   });
 
   it("read '—' for the four-week figures when fewer than four weeks are final", async () => {
@@ -164,6 +186,7 @@ describe("veLords tiles", () => {
     const html = metrics(await renderPage());
 
     expect(html).toContain(">2,186<");
+    expect(html).toContain(">1,662.7<");
     expect(dashes(html)).toBe(2);
     expect(html).not.toContain("Nov 5 – Dec 3");
   });
@@ -258,7 +281,7 @@ describe("the chart", () => {
     expect(html).toContain("Weeks run Thursday to Thursday, UTC. Hatched weeks can still grow.");
     expect(html).toContain("LORDS allocated");
     expect(html).toContain("Still growing");
-    expect(html).toContain("APY %");
+    expect(html).not.toContain("APY %");
   });
 
   it("leaves out the hatch note when every week is final", async () => {

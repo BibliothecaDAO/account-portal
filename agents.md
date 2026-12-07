@@ -84,3 +84,4 @@ Use this file as the operating guide for keeping this repo healthy, maintainable
 - The chart, the reward tiles, trailing APY, Rewards Momentum and Cumulative Rewards read the reward pool's own ledger (`get_tokens_per_week`, `get_ve_supply` per Thursday week, at one pinned block) through `src/lib/velords-pool.server.ts`.
 - The `velords_rewards_received` table holds only what the pool's `burn` emitted, not plain LORDS transfers to the pool: use it for the burn-routed views (Breakdown, Source Share, Source Concentration), never for reward totals.
 - Every series uses Thursday UTC weeks (`weekStartSeconds` in `src/lib/velords-analytics.ts`), and every card shows its own error sentence for the input it reads (`trends-copy.ts`), never `error.message`.
+- `source` filters only the burn-only views. The pool chart carries no APY line; APY is the trailing tile only.

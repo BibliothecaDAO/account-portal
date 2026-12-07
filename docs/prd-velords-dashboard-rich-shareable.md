@@ -112,10 +112,11 @@ The current implementation has these core product gaps:
   - total veLORDS supply,
   - total LORDS locked,
   - TVL (USD),
-  - the final week's rewards,
-  - the rewards of the 4 final weeks,
-  - trailing APY.
-- `FR-RA-2`: Dashboard must show weekly rewards trend for periods `3m`, `6m`, `1y`.
+  - `Rewards · Last Week (LORDS)`: the latest final week, with its dates,
+  - `Rewards · Last 4 Weeks (LORDS)`: the four latest final weeks, with their dates (`—` with fewer than four),
+  - `Current Week`: the allocation booked so far for the week that holds the read's moment, with its dates and "still growing" (`Dec 3 – Dec 10 · still growing`),
+  - trailing APY, with a hint naming its weeks or saying why it has no figure.
+- `FR-RA-2`: Dashboard must show weekly rewards trend for periods `3m`, `6m`, `1y`: one bar per pool week, hatched while the week can still grow. The chart carries no APY line; APY appears only as the trailing APY tile.
 - `FR-RA-3`: Dashboard must show reward source composition (chart + table with amount/share/tx count).
 - `FR-RA-4`: Dashboard must include lock activity trend view:
   - lock updates per week,
@@ -136,7 +137,7 @@ The current implementation has these core product gaps:
 - `FR-SH-1`: Dashboard state must be URL-driven with validated search params:
   - `period`: `3m|6m|1y`,
   - `view`: `breakdown|trends` (an older `overview`, `sources` or `locks` lands on `breakdown`),
-  - `source`: optional normalized address.
+  - `source`: optional normalized address. It filters only the burn-only views (Breakdown, Source Share, Source Concentration); the chart, the tiles and the other Trends cards show all pool rewards.
 - `FR-SH-2`: Copy link action must copy canonical URL with active search state.
 - `FR-SH-3`: Copy summary action must copy text summary reflecting current state.
 - `FR-SH-4`: Route metadata must be veLords-specific for title/description/image.
@@ -195,12 +196,11 @@ All formula implementations must be shared between KPI and chart usage paths.
 - `weeklyVeSupply[poolWeek]`:
   - the pool's `get_ve_supply(poolWeek)`, read only when `supplyReady`; otherwise `null`.
 
-- `weeklyApy[poolWeek]`:
-  - `weeklyRewards * 52 / weeklyVeSupply * 100`.
-  - `null` when the supply is `null` or `0`; `0` when the allocation is `0` and the supply is positive.
-
 - `finalWeek`:
   - the latest week with `allocationFinal`.
+
+- `currentWeek`:
+  - the week with `weekStart <= asOf < weekEnd`, where `asOf` is the moment of the read. Its allocation is shown as booked so far; it is never final.
 
 - `rewards4FinalWeeks`:
   - sum of `weeklyRewards` over the four latest final weeks by date, a week with allocation `0` included. Unknown with fewer than four final weeks in the period.
@@ -228,7 +228,7 @@ All formula implementations must be shared between KPI and chart usage paths.
 - Search schema:
   - `period` default `3m`,
   - `view` default `breakdown`,
-  - `source` optional.
+  - `source` optional, applied to the burn-only views only.
 - Invalid values normalize to defaults.
 
 ### 12.2 Proposed Server Functions

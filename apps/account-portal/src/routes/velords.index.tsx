@@ -127,7 +127,7 @@ function RouteComponent() {
   const sourceAddressUrl = (sender: string) => explorer.contract(sender);
 
   const poolWeeks = poolQuery.data?.weeks;
-  const tiles = poolWeeks ? poolTiles(poolWeeks) : undefined;
+  const tiles = poolWeeks ? poolTiles(poolWeeks, poolQuery.data?.asOf ?? 0) : undefined;
 
   const rewardsFinalWeek = knownOrUnknown(
     tiles?.finalWeek?.lords,
@@ -135,6 +135,10 @@ function RouteComponent() {
   );
   const rewards4Weeks = knownOrUnknown(
     tiles?.fourWeeks?.lords,
+    poolQuery.isLoading,
+  );
+  const rewardsCurrentWeek = knownOrUnknown(
+    tiles?.currentWeek?.lords,
     poolQuery.isLoading,
   );
   const apyDisplay = knownOrUnknown(tiles?.apy?.percent, poolQuery.isLoading);
@@ -232,15 +236,21 @@ function RouteComponent() {
         <MetricCard compact label="TVL" value={tvlDisplay ?? <MetricValueSkeleton />} />
         <MetricCard
           compact
-          label="Final week (LORDS)"
+          label="Rewards · Last Week (LORDS)"
           value={rewardsFinalWeek ?? <MetricValueSkeleton />}
           hint={tiles?.finalWeek?.hint}
         />
         <MetricCard
           compact
-          label="4 final weeks (LORDS)"
+          label="Rewards · Last 4 Weeks (LORDS)"
           value={rewards4Weeks ?? <MetricValueSkeleton />}
           hint={tiles?.fourWeeks?.hint}
+        />
+        <MetricCard
+          compact
+          label="Current Week"
+          value={rewardsCurrentWeek ?? <MetricValueSkeleton />}
+          hint={tiles?.currentWeek?.hint}
         />
         <MetricCard
           compact

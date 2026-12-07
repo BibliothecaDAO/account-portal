@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { MetricCard } from "@/components/ui/metric-card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
+  evidenceAsOf,
   evidenceRewards,
   evidenceWeeks,
   poolWeek,
@@ -96,11 +97,7 @@ const zeroWeek: PoolRewards = {
 };
 const noPool: PoolRewards = {
   ...evidenceRewards,
-  weeks: evidenceRewards.weeks.map((w) => ({
-    ...w,
-    allocationWei: "0",
-    apyPercent: w.apyPercent === null ? null : 0,
-  })),
+  weeks: evidenceRewards.weeks.map((w) => ({ ...w, allocationWei: "0" })),
 };
 const fourOf = (allocations: string[], supplies: (string | null)[]) =>
   allocations.map((lords, i) =>
@@ -150,7 +147,7 @@ function Stats({
   tvl?: string;
   weeks?: PoolWeek[];
 }) {
-  const tiles = poolTiles(weeks);
+  const tiles = poolTiles(weeks, evidenceAsOf);
   const v = (value: string | undefined) =>
     loading ? <MetricValueSkeleton /> : (value ?? UNKNOWN_VALUE);
   const read = (value: string) => v(readFailed ? UNKNOWN_VALUE : value);
@@ -162,15 +159,21 @@ function Stats({
       <MetricCard compact label="TVL" value={v(tvl)} />
       <MetricCard
         compact
-        label="Final week (LORDS)"
+        label="Rewards · Last Week (LORDS)"
         value={pool(tiles.finalWeek?.lords)}
         hint={readFailed || loading ? undefined : tiles.finalWeek?.hint}
       />
       <MetricCard
         compact
-        label="4 final weeks (LORDS)"
+        label="Rewards · Last 4 Weeks (LORDS)"
         value={pool(tiles.fourWeeks?.lords)}
         hint={readFailed || loading ? undefined : tiles.fourWeeks?.hint}
+      />
+      <MetricCard
+        compact
+        label="Current Week"
+        value={pool(tiles.currentWeek?.lords)}
+        hint={readFailed || loading ? undefined : tiles.currentWeek?.hint}
       />
       <MetricCard
         compact
