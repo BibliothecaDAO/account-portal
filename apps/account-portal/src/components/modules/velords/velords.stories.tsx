@@ -153,10 +153,13 @@ function Stats({
   const read = (value: string) => v(readFailed ? UNKNOWN_VALUE : value);
   const pool = (value: string | undefined) => v(readFailed ? undefined : value);
   return (
-    <VelordsStats>
+    <>
+    <VelordsStats label="veLords staking totals" group="totals">
       <MetricCard compact label="Voting power" value={read("13,600,000")} />
       <MetricCard compact label="LORDS locked" value={read("21,400,000")} />
       <MetricCard compact label="TVL" value={v(tvl)} />
+    </VelordsStats>
+    <VelordsStats label="veLords rewards" group="rewards">
       <MetricCard
         compact
         label="Rewards · Last Week (LORDS)"
@@ -183,6 +186,7 @@ function Stats({
         hint={readFailed || loading ? undefined : tiles.apyHint}
       />
     </VelordsStats>
+    </>
   );
 }
 

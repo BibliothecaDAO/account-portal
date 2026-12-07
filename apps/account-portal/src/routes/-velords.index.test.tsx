@@ -78,10 +78,15 @@ async function renderPage() {
   return renderToStaticMarkup(<Page />);
 }
 
-const metrics = (html: string) => {
-  const start = html.indexOf('aria-label="veLords metrics"');
+const group = (html: string, label: string) => {
+  const start = html.indexOf(`aria-label="${label}"`);
   return html.slice(start, html.indexOf("</section>", start));
 };
+/** Both tile groups, as one string. */
+const metrics = (html: string) =>
+  group(html, "veLords staking totals") + group(html, "veLords rewards");
+const tileLabels = (section: string) =>
+  [...section.matchAll(/<p class="realm-label">([^<]+)<\/p>/g)].map((m) => m[1]);
 const skeletons = (html: string) => html.split('data-slot="skeleton"').length - 1;
 const dashes = (html: string) => html.split(">—<").length - 1;
 
@@ -145,16 +150,49 @@ describe("veLords tiles", () => {
     const html = metrics(await renderPage());
 
     expect(html).toContain("Rewards · Last Week (LORDS)");
-    expect(html).toContain(">2,186<");
+    expect(html).toContain(">2,186.3<");
     expect(html).toContain("Nov 26 – Dec 3");
     expect(html).toContain("Rewards · Last 4 Weeks (LORDS)");
-    expect(html).toContain(">3,361<");
+    expect(html).toContain(">3,361.1<");
     expect(html).toContain("Nov 5 – Dec 3");
     expect(html).toContain(">0.26%<");
     expect(html).toContain("Same 4 weeks, Nov 5 – Dec 3");
     expect(html).toContain("Trailing APY · 4w");
     expect(html).not.toContain("7d");
     expect(html).not.toContain("30d");
+  });
+
+  it("give the three reward tiles one format, a decimal each, and the APY its two", async () => {
+    const html = group(await renderPage(), "veLords rewards");
+
+    expect(html).toContain(">2,186.3<");
+    expect(html).toContain(">3,361.1<");
+    expect(html).toContain(">1,662.7<");
+    expect(html).toContain(">0.26%<");
+  });
+
+  it("group the staking totals apart from the four reward tiles, in order", async () => {
+    const html = await renderPage();
+
+    expect(tileLabels(group(html, "veLords staking totals"))).toEqual([
+      "Voting power",
+      "LORDS locked",
+      "TVL",
+    ]);
+    expect(tileLabels(group(html, "veLords rewards"))).toEqual([
+      "Rewards · Last Week (LORDS)",
+      "Rewards · Last 4 Weeks (LORDS)",
+      "Current Week",
+      "Trailing APY · 4w",
+    ]);
+  });
+
+  it("lay out neither group with a tile alone on a row", async () => {
+    const html = await renderPage();
+
+    // Three totals fill one row of three; four rewards are 2 × 2, then one row of four.
+    expect(group(html, "veLords staking totals")).toContain("grid-cols-3");
+    expect(group(html, "veLords rewards")).toContain("grid-cols-2 @2xl:grid-cols-4");
   });
 
   it("show Current Week next to them: what the pool has booked so far for the week that holds now", async () => {
@@ -185,7 +223,7 @@ describe("veLords tiles", () => {
     });
     const html = metrics(await renderPage());
 
-    expect(html).toContain(">2,186<");
+    expect(html).toContain(">2,186.3<");
     expect(html).toContain(">1,662.7<");
     expect(dashes(html)).toBe(2);
     expect(html).not.toContain("Nov 5 – Dec 3");
@@ -317,7 +355,7 @@ describe("one failed input", () => {
     expect(html).toContain(BURN_COPY);
     expect(html).not.toContain(POOL_COPY);
     expect(html).not.toContain(LOCK_COPY);
-    expect(metrics(html)).toContain(">2,186<");
+    expect(metrics(html)).toContain(">2,186.3<");
     expect(html).toContain("Hatched weeks can still grow.");
   });
 

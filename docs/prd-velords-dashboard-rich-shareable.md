@@ -116,6 +116,8 @@ The current implementation has these core product gaps:
   - `Rewards · Last 4 Weeks (LORDS)`: the four latest final weeks, with their dates (`—` with fewer than four),
   - `Current Week`: the allocation booked so far for the week that holds the read's moment, with its dates and "still growing" (`Dec 3 – Dec 10 · still growing`),
   - trailing APY, with a hint naming its weeks or saying why it has no figure.
+  - The three staking totals form the first group, one row of three. The four reward tiles form the second group, in the order Last Week, Last 4 Weeks, Current Week, trailing APY: 2 × 2 on narrow containers, one row of four on wide ones. No tile sits alone on a row.
+  - The three reward figures share one format, a decimal each (`2,186.3`, `3,361.1`, `1,662.7`); trailing APY reads two (`0.26%`).
 - `FR-RA-2`: Dashboard must show weekly rewards trend for periods `3m`, `6m`, `1y`: one bar per pool week, hatched while the week can still grow. The chart carries no APY line; APY appears only as the trailing APY tile.
 - `FR-RA-3`: Dashboard must show reward source composition (chart + table with amount/share/tx count).
 - `FR-RA-4`: Dashboard must include lock activity trend view:

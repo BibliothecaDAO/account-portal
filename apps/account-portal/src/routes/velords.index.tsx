@@ -222,7 +222,7 @@ function RouteComponent() {
         }
       />
 
-      <VelordsStats>
+      <VelordsStats label="veLords staking totals" group="totals">
         <MetricCard
           compact
           label="Voting power"
@@ -234,6 +234,9 @@ function RouteComponent() {
           value={lordsLocked ?? (isLordsLockedError ? UNKNOWN_VALUE : <MetricValueSkeleton />)}
         />
         <MetricCard compact label="TVL" value={tvlDisplay ?? <MetricValueSkeleton />} />
+      </VelordsStats>
+
+      <VelordsStats label="veLords rewards" group="rewards">
         <MetricCard
           compact
           label="Rewards · Last Week (LORDS)"

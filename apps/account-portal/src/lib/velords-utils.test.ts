@@ -129,13 +129,13 @@ describe("buildVelordsSummary", () => {
       buildVelordsSummary({
         tvl: "$642,118",
         lordsLocked: "21,400,000",
-        rewards4Weeks: "3,361",
+        rewards4Weeks: "3,361.1",
         rewardsRange: "Nov 5 to Dec 3",
         apyPercent: "0.26",
         date,
       }),
     ).toBe(
-      "veLords Dashboard | TVL: $642,118 | Locked: 21,400,000 LORDS | Rewards, 4 final weeks (Nov 5 to Dec 3): 3,361 LORDS | APY, same 4 weeks: 0.26% | Updated: 2026-11-02",
+      "veLords Dashboard | TVL: $642,118 | Locked: 21,400,000 LORDS | Rewards, 4 final weeks (Nov 5 to Dec 3): 3,361.1 LORDS | APY, same 4 weeks: 0.26% | Updated: 2026-11-02",
     );
   });
 

@@ -176,7 +176,8 @@ export function trailingApyHint(
   return apy.status === "value" && range ? `Same 4 weeks, ${range}` : undefined;
 }
 
-const wholeLords = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
+/** The three reward tiles share one format: a figure to a tenth of a LORD, as the chart's tooltips give it. */
+const oneDecimal = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
 const twoDecimals = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
 
 /** The figures under the pool's three tiles. A missing part reads "—" on the page. */
@@ -198,8 +199,6 @@ export function currentWeek(
   return weeks.find((w) => w.weekStart <= asOfSeconds && asOfSeconds < w.weekEnd);
 }
 
-const oneDecimal = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
-
 export function poolTiles(weeks: PoolWeek[], asOfSeconds: number): PoolTiles {
   const current = currentWeek(weeks, asOfSeconds);
   const final = latestFinalWeek(weeks);
@@ -209,14 +208,14 @@ export function poolTiles(weeks: PoolWeek[], asOfSeconds: number): PoolTiles {
   return {
     finalWeek: final
       ? {
-          lords: wholeLords.format(Number(formatUnits(BigInt(final.allocationWei), 18))),
+          lords: oneDecimal.format(Number(formatUnits(BigInt(final.allocationWei), 18))),
           hint: weekRange(final),
         }
       : undefined,
     fourWeeks:
       fourWei !== undefined && fourRange
         ? {
-            lords: wholeLords.format(Number(formatUnits(fourWei, 18))),
+            lords: oneDecimal.format(Number(formatUnits(fourWei, 18))),
             hint: fourRange,
           }
         : undefined,
