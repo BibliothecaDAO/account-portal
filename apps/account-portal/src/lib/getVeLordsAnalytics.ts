@@ -3,6 +3,7 @@ import {
   aggregateLockActivityByWeek,
   aggregateRewardsBySource,
   aggregateRewardsByWeek,
+  firstWeekStartSeconds,
   getPeriodRange,
 } from "@/lib/velords-analytics";
 import type { VelordsPeriod } from "@/lib/velords-analytics";
@@ -33,7 +34,9 @@ export const getVelordsRewardsSeries = createServerFn({ method: "GET" })
   .inputValidator((input: unknown) => GetVelordsAnalyticsInput.parse(input))
   .handler(async (ctx) => {
     const period = resolvePeriod(ctx.data.period);
-    const { start, end } = getPeriodRange(period, new Date());
+    const { start: periodStart, end } = getPeriodRange(period, new Date());
+    // A week that began before the period is not part of it.
+    const start = new Date(firstWeekStartSeconds(periodStart) * 1000);
 
     const whereFilters: SQL[] = [
       gte(velords_rewards_received.timestamp, start),
@@ -77,7 +80,8 @@ export const getVelordsLockActivity = createServerFn({ method: "GET" })
   )
   .handler(async (ctx) => {
     const period = resolvePeriod(ctx.data.period);
-    const { start, end } = getPeriodRange(period, new Date());
+    const { start: periodStart, end } = getPeriodRange(period, new Date());
+    const start = new Date(firstWeekStartSeconds(periodStart) * 1000);
 
     const lockRows = await db.query.velords_lords_locked.findMany({
       where: and(

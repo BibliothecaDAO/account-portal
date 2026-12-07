@@ -34,7 +34,6 @@ export interface WeeklyLockActivityBucket extends WeeklyBase {
 }
 
 const DAY_IN_MS = 24 * 60 * 60 * 1000;
-const WEEK_IN_MS = 7 * DAY_IN_MS;
 
 const PERIOD_TO_DAYS: Record<VelordsPeriod, number> = {
   "3m": 90,
@@ -59,17 +58,42 @@ function toDate(input: Date | string | number): Date {
   return new Date(input);
 }
 
-function toWeekStartUtc(date: Date): Date {
-  const normalized = new Date(date);
-  normalized.setUTCHours(0, 0, 0, 0);
-  const day = normalized.getUTCDay();
-  const mondayOffset = (day + 6) % 7;
-  normalized.setUTCDate(normalized.getUTCDate() - mondayOffset);
-  return normalized;
+/** Weeks run Thursday 00:00 UTC to Thursday, as the reward pool's do (the Unix epoch began on a Thursday). */
+export const WEEK_SECONDS = 604_800;
+
+export function weekStartSeconds(timestampSeconds: number): number {
+  return Math.floor(timestampSeconds / WEEK_SECONDS) * WEEK_SECONDS;
 }
 
-function toWeekKey(date: Date): string {
-  return toWeekStartUtc(date).toISOString().slice(0, 10);
+/** The week's Thursday as `YYYY-MM-DD`. */
+export function weekKeyOf(weekStart: number): string {
+  return new Date(weekStart * 1000).toISOString().slice(0, 10);
+}
+
+/** The key of the week a timestamp falls in. */
+export function weekKeyUtc(date: Date): string {
+  return weekKeyOf(weekStartSeconds(date.getTime() / 1000));
+}
+
+/**
+ * A week belongs to a period when it starts on or after the period's first day, so a week that
+ * began before it is never drawn or counted.
+ */
+export function firstWeekStartSeconds(start: Date): number {
+  return Math.ceil(start.getTime() / 1000 / WEEK_SECONDS) * WEEK_SECONDS;
+}
+
+function periodWeekKeys(start: Date, end: Date): string[] {
+  const keys: string[] = [];
+  const last = weekStartSeconds(end.getTime() / 1000);
+  for (
+    let week = firstWeekStartSeconds(start);
+    week <= last;
+    week += WEEK_SECONDS
+  ) {
+    keys.push(weekKeyOf(week));
+  }
+  return keys;
 }
 
 function toBigIntAmount(value: string | number | bigint): bigint {
@@ -107,30 +131,16 @@ export function aggregateRewardsByWeek(
   start: Date,
   end: Date,
 ): WeeklyRewardBucket[] {
-  const startWeek = toWeekStartUtc(start);
-  const endWeek = toWeekStartUtc(end);
-
   const weekly = new Map<string, WeeklyRewardBucket>();
-  for (
-    let cursor = startWeek.getTime();
-    cursor <= endWeek.getTime();
-    cursor += WEEK_IN_MS
-  ) {
-    const key = new Date(cursor).toISOString().slice(0, 10);
-    weekly.set(key, {
-      week: key,
-      totalWei: "0",
-      txCount: 0,
-      bySender: {},
-    });
+  for (const key of periodWeekKeys(start, end)) {
+    weekly.set(key, { week: key, totalWei: "0", txCount: 0, bySender: {} });
   }
 
   for (const row of rows) {
     const timestamp = toDate(row.timestamp);
     if (timestamp < start || timestamp > end) continue;
 
-    const week = toWeekKey(timestamp);
-    const bucket = weekly.get(week);
+    const bucket = weekly.get(weekKeyUtc(timestamp));
     if (!bucket) continue;
 
     const amountWei = toBigIntAmount(row.amount);
@@ -186,31 +196,15 @@ export function aggregateLockActivityByWeek(
   start: Date,
   end: Date,
 ): WeeklyLockActivityBucket[] {
-  const startWeek = toWeekStartUtc(start);
-  const endWeek = toWeekStartUtc(end);
-
-  const weekly = new Map<
-    string,
-    {
-      updates: number;
-      owners: Set<string>;
-    }
-  >();
-
-  for (
-    let cursor = startWeek.getTime();
-    cursor <= endWeek.getTime();
-    cursor += WEEK_IN_MS
-  ) {
-    const key = new Date(cursor).toISOString().slice(0, 10);
+  const weekly = new Map<string, { updates: number; owners: Set<string> }>();
+  for (const key of periodWeekKeys(start, end)) {
     weekly.set(key, { updates: 0, owners: new Set<string>() });
   }
 
   for (const row of rows) {
     const timestamp = toDate(row.timestamp);
     if (timestamp < start || timestamp > end) continue;
-    const week = toWeekKey(timestamp);
-    const bucket = weekly.get(week);
+    const bucket = weekly.get(weekKeyUtc(timestamp));
     if (!bucket) continue;
     bucket.updates += 1;
     bucket.owners.add(row.owner.toLowerCase());

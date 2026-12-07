@@ -112,8 +112,8 @@ The current implementation has these core product gaps:
   - total veLORDS supply,
   - total LORDS locked,
   - TVL (USD),
-  - last week's rewards,
-  - 4 weeks of rewards,
+  - the final week's rewards,
+  - the rewards of the 4 final weeks,
   - trailing APY.
 - `FR-RA-2`: Dashboard must show weekly rewards trend for periods `3m`, `6m`, `1y`.
 - `FR-RA-3`: Dashboard must show reward source composition (chart + table with amount/share/tx count).
@@ -135,7 +135,7 @@ The current implementation has these core product gaps:
 ### 8.3 Shareability
 - `FR-SH-1`: Dashboard state must be URL-driven with validated search params:
   - `period`: `3m|6m|1y`,
-  - `view`: `overview|sources|locks`,
+  - `view`: `breakdown|trends` (an older `overview`, `sources` or `locks` lands on `breakdown`),
   - `source`: optional normalized address.
 - `FR-SH-2`: Copy link action must copy canonical URL with active search state.
 - `FR-SH-3`: Copy summary action must copy text summary reflecting current state.
@@ -167,7 +167,9 @@ The current implementation has these core product gaps:
 - Provide clear empty/error states.
 
 ### 10.3 Share Summary Template
-`veLords Dashboard ({period}) | TVL: ${tvl} | Locked: {locked} LORDS | Rewards (4 weeks): {rewards4Weeks} LORDS | APY: {apy}% | Updated: {date}`
+`veLords Dashboard | TVL: ${tvl} | Locked: {locked} LORDS | Rewards, 4 final weeks ({first week start} to {last week end}): {rewards4Weeks} LORDS | APY, same 4 weeks: {apy}% | Updated: {date}`
+
+An unknown figure reads `—`. With fewer than four final weeks the range is dropped and both figures read `—`.
 
 ## 11. Metric Definitions (Source of Truth)
 
@@ -181,36 +183,38 @@ All formula implementations must be shared between KPI and chart usage paths.
   - `totalLordsLocked * lordsUsdPrice`.
 
 - `poolWeek`:
-  - the reward pool's own week, starting Thursday 00:00 UTC: `floor(t / 604800) * 604800`.
-  - a week is in progress until its end passes; the pool only books LORDS into it when someone claims, burns, or checkpoints, so it can lag.
+  - the reward pool's own week, starting Thursday 00:00 UTC: `floor(t / 604800) * 604800`. Every series on the page (pool, burn table, lock table) uses it.
+  - a week belongs to a period when it starts on or after the period's first day.
+  - `allocationFinal`: `weekEnd <= get_last_token_time()`. The pool books LORDS only at a checkpoint (a claim, a burn or `checkpoint_token`), so an ended week can still grow until then.
+  - `supplyReady`: `weekStart < get_time_cursor()`.
 
 - `weeklyRewards[poolWeek]`:
-  - the pool's `get_tokens_per_week(poolWeek)`, the LORDS it distributes to holders for that week, whether they arrived through `burn` or as a plain transfer.
+  - the pool's `get_tokens_per_week(poolWeek)`, the LORDS it allocates to holders for that week, whether they arrived through `burn` or as a plain transfer.
   - not `velords_rewards_received`, which holds only what the pool's `burn` function emitted.
 
 - `weeklyVeSupply[poolWeek]`:
-  - the pool's `get_ve_supply(poolWeek)`.
+  - the pool's `get_ve_supply(poolWeek)`, read only when `supplyReady`; otherwise `null`.
 
 - `weeklyApy[poolWeek]`:
   - `weeklyRewards * 52 / weeklyVeSupply * 100`.
-  - if the supply is `0`, APY is `0`.
+  - `null` when the supply is `null` or `0`; `0` when the allocation is `0` and the supply is positive.
 
-- `rewardsLastWeek`:
-  - `weeklyRewards` of the latest complete pool week.
+- `finalWeek`:
+  - the latest week with `allocationFinal`.
 
-- `rewards4Weeks`:
-  - sum of `weeklyRewards` over the last four complete pool weeks.
+- `rewards4FinalWeeks`:
+  - sum of `weeklyRewards` over the four latest final weeks by date, a week with allocation `0` included. Unknown with fewer than four final weeks in the period.
 
 - `trailingApy` (resolved decision):
-  - `((sumRewardsLast4Weeks / 4) * 52) / avgVeSupplyLast4Weeks * 100`, over the last four complete pool weeks, with `avgVeSupplyLast4Weeks` from `weeklyVeSupply`.
-  - if the denominator is `0`, APY is unknown.
+  - `((sumRewards / 4) * 52) / avgVeSupply * 100` over the same four final weeks, with `avgVeSupply` from `weeklyVeSupply`.
+  - unknown if any of the four has no recorded supply, or has a positive allocation and a supply of `0`, or if the average supply is `0`. Four zero-allocation weeks with supply give `0%`.
 
 - `userSharePercent`:
   - `userVeBalance / totalVeSupply * 100`.
 
-- `estimatedWeeklyUserRewards`:
-  - `latestCompleteWeekRewards * userSharePercent / 100`.
-  - display with `~` prefix.
+- `lastFinalWeekAtUserShare`:
+  - `finalWeek.allocation * userVeBalance / totalVeSupply`, worked in bigint.
+  - shown as `~0.13 LORDS`; `<0.01 LORDS` below a hundredth; `0 LORDS` for an empty week; `—` with no wallet, a zero balance, or a supply that is missing or `0`. The week's range is shown under it.
 
 ### 11.1 Precision Rules
 - Keep token arithmetic in bigint-compatible form until display.

@@ -4,7 +4,9 @@ import {
   aggregateLockActivityByWeek,
   aggregateRewardsBySource,
   aggregateRewardsByWeek,
+  firstWeekStartSeconds,
   getPeriodRange,
+  weekKeyUtc,
 } from "../../../apps/account-portal/src/lib/velords-analytics";
 
 describe("getPeriodRange", () => {
@@ -22,17 +24,17 @@ describe("aggregateRewardsByWeek", () => {
       {
         sender: "0xabc",
         amount: "1000000000000000000",
-        timestamp: new Date("2026-01-05T10:00:00.000Z"),
+        timestamp: new Date("2026-01-01T10:00:00.000Z"),
       },
       {
         sender: "0xabc",
         amount: "2500000000000000000",
-        timestamp: new Date("2026-01-06T10:00:00.000Z"),
+        timestamp: new Date("2026-01-02T10:00:00.000Z"),
       },
       {
         sender: "0xdef",
         amount: "4000000000000000000",
-        timestamp: new Date("2026-01-14T10:00:00.000Z"),
+        timestamp: new Date("2026-01-14T23:59:59.000Z"),
       },
     ];
 
@@ -42,8 +44,8 @@ describe("aggregateRewardsByWeek", () => {
       new Date("2026-01-20T00:00:00.000Z"),
     );
 
-    const firstWeek = weekly.find((row) => row.week === "2026-01-05");
-    const secondWeek = weekly.find((row) => row.week === "2026-01-12");
+    const firstWeek = weekly.find((row) => row.week === "2026-01-01");
+    const secondWeek = weekly.find((row) => row.week === "2026-01-08");
 
     expect(firstWeek?.totalWei).toBe("3500000000000000000");
     expect(secondWeek?.totalWei).toBe("4000000000000000000");
@@ -82,8 +84,8 @@ describe("aggregateRewardsBySource", () => {
 describe("aggregateLockActivityByWeek", () => {
   it("returns weekly lock update counts and unique owners", () => {
     const rows = [
-      { owner: "0xa", timestamp: new Date("2026-01-05T00:00:00.000Z") },
-      { owner: "0xa", timestamp: new Date("2026-01-06T00:00:00.000Z") },
+      { owner: "0xa", timestamp: new Date("2026-01-01T00:00:00.000Z") },
+      { owner: "0xa", timestamp: new Date("2026-01-02T00:00:00.000Z") },
       { owner: "0xb", timestamp: new Date("2026-01-07T00:00:00.000Z") },
       { owner: "0xb", timestamp: new Date("2026-01-13T00:00:00.000Z") },
     ];
@@ -94,12 +96,67 @@ describe("aggregateLockActivityByWeek", () => {
       new Date("2026-01-20T00:00:00.000Z"),
     );
 
-    const firstWeek = weekly.find((row) => row.week === "2026-01-05");
-    const secondWeek = weekly.find((row) => row.week === "2026-01-12");
+    const firstWeek = weekly.find((row) => row.week === "2026-01-01");
+    const secondWeek = weekly.find((row) => row.week === "2026-01-08");
 
     expect(firstWeek?.updates).toBe(3);
     expect(firstWeek?.uniqueWallets).toBe(2);
     expect(secondWeek?.updates).toBe(1);
     expect(secondWeek?.uniqueWallets).toBe(1);
+  });
+});
+
+describe("week keys", () => {
+  it("give a lock event and a reward on the same Thursday-to-Thursday week one key", () => {
+    const reward = new Date("2026-11-27T05:00:00.000Z");
+    const lock = new Date("2026-12-02T20:00:00.000Z");
+
+    expect(weekKeyUtc(reward)).toBe("2026-11-26");
+    expect(weekKeyUtc(lock)).toBe("2026-11-26");
+  });
+
+  it("put Wednesday 23:59:59 UTC in the previous week and Thursday 00:00:00 in the next", () => {
+    expect(weekKeyUtc(new Date("2026-12-02T23:59:59.000Z"))).toBe("2026-11-26");
+    expect(weekKeyUtc(new Date("2026-12-03T00:00:00.000Z"))).toBe("2026-12-03");
+  });
+
+  it("make the same buckets for rewards and locks, week for week", () => {
+    const start = new Date("2026-09-08T00:00:00.000Z");
+    const end = new Date("2026-12-07T10:30:00.000Z");
+
+    const rewards = aggregateRewardsByWeek([], start, end).map((w) => w.week);
+    const locks = aggregateLockActivityByWeek([], start, end).map((w) => w.week);
+
+    expect(rewards).toEqual(locks);
+    expect(rewards[0]).toBe("2026-09-10");
+    expect(rewards.at(-1)).toBe("2026-12-03");
+    expect(rewards).toHaveLength(13);
+  });
+});
+
+describe("firstWeekStartSeconds", () => {
+  it("is the first Thursday on or after the period's start, so no earlier week is counted", () => {
+    expect(
+      new Date(firstWeekStartSeconds(new Date("2026-09-08T00:00:00.000Z")) * 1000).toISOString(),
+    ).toBe("2026-09-10T00:00:00.000Z");
+    expect(
+      new Date(firstWeekStartSeconds(new Date("2026-09-10T00:00:00.000Z")) * 1000).toISOString(),
+    ).toBe("2026-09-10T00:00:00.000Z");
+  });
+
+  it("drops a row that falls before that first week", () => {
+    const weekly = aggregateRewardsByWeek(
+      [
+        {
+          sender: "0xabc",
+          amount: "1000000000000000000",
+          timestamp: new Date("2026-09-09T12:00:00.000Z"),
+        },
+      ],
+      new Date("2026-09-08T00:00:00.000Z"),
+      new Date("2026-09-30T00:00:00.000Z"),
+    );
+
+    expect(weekly.every((row) => row.totalWei === "0")).toBe(true);
   });
 });

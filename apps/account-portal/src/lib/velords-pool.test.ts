@@ -2,104 +2,270 @@ import { describe, expect, it } from "vitest";
 import { parseEther } from "viem";
 
 import {
-  estimatedWeeklyRewards,
-  fourWeekRewardsWei,
-  lastWeekRewardsWei,
-  poolWeekKey,
-  poolWeekStart,
-  poolWeekStarts,
+  allocationTooltip,
+  buildCumulative,
+  buildMomentum,
+  formatShortDate,
+  formatWeekRange,
+  fourFinalWeeks,
+  fourFinalWeeksRange,
+  fourFinalWeeksWei,
+  latestFinalWeek,
+  periodAllocationText,
+  personalRewards,
+  poolTiles,
+  splitSolidOpen,
   toChartPoints,
-  trailingApyPercent,
+  trailingApy,
+  trailingApyHint,
   weeklyApyPercent,
 } from "./velords-pool";
-import type { PoolWeek } from "./velords-pool";
+import { evidenceAsOf, evidenceWeeks, poolWeek, sec } from "./velords-pool.fixtures";
 
-const week = (
-  key: string,
-  lords: string,
-  supplyMillions: number,
-  inProgress = false,
-): PoolWeek => ({
-  week: key,
-  tokensWei: parseEther(lords).toString(),
-  veSupplyWei: parseEther(String(supplyMillions * 1_000_000)).toString(),
-  inProgress,
-});
+const WEEK = 604_800;
+const wei = (lords: string) => parseEther(lords);
+const week = poolWeek;
+const evidence = evidenceWeeks;
 
-/** The pool's own figures for the weeks since 2026-11-05, with round ve supplies. */
-const weeks = [
-  week("2026-11-05", "650", 17),
-  week("2026-11-12", "524.8", 16.9),
-  week("2026-11-19", "0", 16.8),
-  week("2026-11-26", "2186.3", 16.7),
-  week("2026-12-03", "1662.7", 16.6, true),
-];
+const asOf = evidenceAsOf;
 
-const sec = (iso: string) => Date.parse(iso) / 1000;
-
-describe("pool weeks", () => {
-  it("start on Thursday 00:00 UTC", () => {
-    const monday = sec("2026-12-07T10:00:00Z");
-    expect(poolWeekKey(poolWeekStart(monday))).toBe("2026-12-03");
-    expect(poolWeekStart(sec("2026-12-03T00:00:00Z"))).toBe(sec("2026-12-03T00:00:00Z"));
-    expect(poolWeekKey(poolWeekStart(sec("2026-12-02T23:59:59Z")))).toBe("2026-11-26");
-  });
-
-  it("list every week a period touches, oldest first, including the current one", () => {
-    const starts = poolWeekStarts(
-      sec("2026-11-30T00:00:00Z"),
-      sec("2026-12-07T10:00:00Z"),
+describe("dates", () => {
+  it("read as 'Nov 26' in UTC, whatever the machine's zone", () => {
+    expect(formatShortDate(sec("2026-11-26T00:00:00Z"))).toBe("Nov 26");
+    expect(formatShortDate(sec("2026-12-02T23:59:59Z"))).toBe("Dec 2");
+    expect(formatWeekRange(sec("2026-11-26T00:00:00Z"), sec("2026-12-03T00:00:00Z"))).toBe(
+      "Nov 26 – Dec 3",
     );
-    expect(starts.map(poolWeekKey)).toEqual(["2026-11-26", "2026-12-03"]);
   });
 });
 
 describe("weeklyApyPercent", () => {
-  it("is the week's payout times 52 over that week's ve supply", () => {
-    expect(weeklyApyPercent(parseEther("1000"), parseEther("10000000"))).toBe(0.52);
+  it("is the week's allocation times 52 over that week's ve supply", () => {
+    expect(weeklyApyPercent(wei("1000"), wei("10000000"))).toBe(0.52);
   });
 
-  it("is 0, not infinite, for an empty week or an empty supply", () => {
-    expect(weeklyApyPercent(0n, parseEther("10000000"))).toBe(0);
-    expect(weeklyApyPercent(parseEther("1000"), 0n)).toBe(0);
-  });
-});
-
-describe("tile figures", () => {
-  it("take the latest complete week as last week, not the one in progress", () => {
-    expect(lastWeekRewardsWei(weeks)).toBe(parseEther("2186.3"));
-  });
-
-  it("sum the last four complete weeks, empty weeks included", () => {
-    expect(fourWeekRewardsWei(weeks)).toBe(parseEther("3361.1"));
-  });
-
-  it("give trailing APY from those four weeks' payout over their ve supply", () => {
-    expect(trailingApyPercent(weeks)).toBe(0.25931);
-  });
-
-  it("are unknown, not zero, with fewer than four complete weeks", () => {
-    const short = weeks.slice(2);
-    expect(fourWeekRewardsWei(short)).toBeUndefined();
-    expect(trailingApyPercent(short)).toBeUndefined();
-    expect(lastWeekRewardsWei([])).toBeUndefined();
-  });
-
-  it("estimate a holder's week as their share of the latest complete week", () => {
-    const paid = [week("2026-11-26", "2000", 16.7), week("2026-12-03", "300", 16.6, true)];
-    expect(estimatedWeeklyRewards(paid, "0.50")).toBe(10);
-    expect(estimatedWeeklyRewards(paid, undefined)).toBeUndefined();
-    expect(estimatedWeeklyRewards([], "0.50")).toBeUndefined();
+  it("is 0 for an empty week with supply, and null where no supply backs it", () => {
+    expect(weeklyApyPercent(0n, wei("10000000"))).toBe(0);
+    expect(weeklyApyPercent(wei("1000"), 0n)).toBeNull();
+    expect(weeklyApyPercent(wei("1000"), null)).toBeNull();
   });
 });
 
-describe("toChartPoints", () => {
-  it("gives each week its LORDS, its own APY and whether it is still open", () => {
-    expect(toChartPoints(weeks.slice(1))).toEqual([
-      { week: "2026-11-12", lords: 524.8, apy: 0.16147, inProgress: false },
-      { week: "2026-11-19", lords: 0, apy: 0, inProgress: false },
-      { week: "2026-11-26", lords: 2186.3, apy: 0.68076, inProgress: false },
-      { week: "2026-12-03", lords: 1662.7, apy: 0.52084, inProgress: true },
+describe("tiles on the evidence weeks", () => {
+  it("take the latest final week, not the one still growing", () => {
+    expect(latestFinalWeek(evidence)?.allocationWei).toBe(wei("2186.3").toString());
+    expect(trailingApyHint(evidence, { status: "unknown" })).toBeUndefined();
+    expect(poolTiles(evidence).finalWeek).toEqual({ lords: "2,186", hint: "Nov 26 – Dec 3" });
+    expect(poolTiles(evidence).fourWeeks).toEqual({ lords: "3,361", hint: "Nov 5 – Dec 3" });
+  });
+
+  it("sum the four latest final weeks by date, the empty one included", () => {
+    expect(fourFinalWeeksWei(evidence)).toBe(wei("3361.1"));
+    expect(fourFinalWeeksRange(evidence)).toBe("Nov 5 – Dec 3");
+    expect(fourFinalWeeksRange(evidence, " to ")).toBe("Nov 5 to Dec 3");
+  });
+
+  it("give trailing APY 0.26%, not the 0.88% that skipping the empty week would", () => {
+    expect(trailingApy(evidence)).toEqual({ status: "value", percent: 0.25864 });
+
+    const skippingEmpty = evidence.filter((w) => w.allocationWei !== "0");
+    const skipped = trailingApy(skippingEmpty);
+    expect(skipped.status === "value" && skipped.percent.toFixed(2)).toBe("0.88");
+  });
+
+  it("name the weeks under the APY", () => {
+    expect(trailingApyHint(evidence, trailingApy(evidence))).toBe("Same 4 weeks, Nov 5 – Dec 3");
+  });
+});
+
+describe("fewer than four final weeks", () => {
+  const short = evidence.slice(-3); // two final weeks and the one still growing
+
+  it("gives no four-week window, sum, range or APY", () => {
+    expect(fourFinalWeeks(short)).toBeUndefined();
+    expect(fourFinalWeeksWei(short)).toBeUndefined();
+    expect(fourFinalWeeksRange(short, " to ")).toBeUndefined();
+    expect(trailingApy(short)).toEqual({ status: "unknown" });
+    expect(trailingApyHint(short, trailingApy(short))).toBeUndefined();
+  });
+});
+
+describe("trailing APY edge cases", () => {
+  const four = (allocations: string[], supplies: (string | null)[]) =>
+    allocations.map((lords, i) =>
+      week(new Date((sec("2026-11-05T00:00:00Z") + i * WEEK) * 1000).toISOString(), lords, supplies[i] ?? null),
+    );
+
+  it("is unknown, not 1,733.33%, when a week paid into a supply of 0", () => {
+    const weeks = four(["100", "0", "0", "0"], ["0", "100", "100", "100"]);
+    const apy = trailingApy(weeks);
+
+    expect(apy).toEqual({ status: "no-supply", range: "Nov 5 – Nov 12" });
+    expect(trailingApyHint(weeks, apy)).toBe("No veLords supply in Nov 5 – Nov 12, so no APY.");
+  });
+
+  it("is unknown, with its own words, when a week's supply is not recorded yet", () => {
+    const weeks = four(["10", "10", "10", "10"], ["100", "100", null, "100"]);
+    const apy = trailingApy(weeks);
+
+    expect(apy).toEqual({ status: "supply-not-recorded", range: "Nov 19 – Nov 26" });
+    expect(trailingApyHint(weeks, apy)).toBe("Supply not recorded yet for Nov 19 – Nov 26.");
+  });
+
+  it("is 0% for four empty weeks with a positive supply", () => {
+    const weeks = four(["0", "0", "0", "0"], ["100", "100", "100", "100"]);
+
+    expect(trailingApy(weeks)).toEqual({ status: "value", percent: 0 });
+  });
+
+  it("is unknown for four ready weeks whose supply is all 0", () => {
+    const weeks = four(["0", "0", "0", "0"], ["0", "0", "0", "0"]);
+    const apy = trailingApy(weeks);
+
+    expect(apy).toEqual({ status: "no-supply", range: "Nov 5 – Dec 3" });
+    expect(trailingApyHint(weeks, apy)).toBe("No veLords supply in Nov 5 – Dec 3, so no APY.");
+  });
+
+  it("is unknown when the supply is all 0 and the allocation is not", () => {
+    const weeks = four(["5", "5", "5", "5"], ["0", "0", "0", "0"]);
+
+    expect(trailingApy(weeks).status).toBe("no-supply");
+  });
+});
+
+describe("personalRewards", () => {
+  const supply = wei("16673638");
+
+  it("gives ~0.13 LORDS for 1,000 veLords against the latest final week", () => {
+    expect(personalRewards(evidence, wei("1000"), supply)).toEqual({
+      value: "~0.13 LORDS",
+      range: "Nov 26 – Dec 3",
+      allocationLords: "2,186.30",
+    });
+  });
+
+  it("says <0.01 LORDS for a tiny balance, never ~0", () => {
+    expect(personalRewards(evidence, wei("0.001"), supply).value).toBe("<0.01 LORDS");
+  });
+
+  it("says 0 LORDS when the week allocated nothing and the wallet holds veLords", () => {
+    const empty = [week("2026-11-19T00:00:00Z", "0", "16855788.9")];
+    expect(personalRewards(empty, wei("1000"), supply).value).toBe("0 LORDS");
+  });
+
+  it("gives no figure with no wallet, a zero balance, or a total supply that is missing or 0", () => {
+    expect(personalRewards(evidence, undefined, supply).value).toBeNull();
+    expect(personalRewards(evidence, 0n, supply).value).toBeNull();
+    expect(personalRewards(evidence, wei("1000"), 0n).value).toBeNull();
+    expect(personalRewards(evidence, wei("1000"), undefined).value).toBeNull();
+  });
+
+  it("gives no figure while the pool is unread or has no final week", () => {
+    expect(personalRewards(undefined, wei("1000"), supply).value).toBeNull();
+    expect(personalRewards([week("2026-12-03T00:00:00Z", "5", "1", false)], wei("1"), supply).value).toBeNull();
+  });
+});
+
+describe("allocationTooltip", () => {
+  const points = toChartPoints(evidence, asOf);
+  const at = (iso: string) => {
+    const found = points.find((p) => p.weekStart === sec(iso));
+    if (!found) throw new Error(`no point for ${iso}`);
+    return found;
+  };
+
+  it("words a final week, a zero week, the current week and a past week left open", () => {
+    expect(allocationTooltip(at("2026-11-26T00:00:00Z"))).toBe("Nov 26 – Dec 3 · 2,186.3 LORDS");
+    expect(allocationTooltip(at("2026-11-19T00:00:00Z"))).toBe("Nov 19 – Nov 26 · 0 LORDS allocated");
+    expect(allocationTooltip(at("2026-12-03T00:00:00Z"))).toBe(
+      "Dec 3 – Dec 10 · 1,662.7 LORDS so far · Not final",
+    );
+
+    const lagging = toChartPoints([week("2026-11-26T00:00:00Z", "2186.3", "16748230.3", false)], asOf);
+    expect(lagging).toHaveLength(1);
+    expect(allocationTooltip(lagging[0] ?? at("2026-11-26T00:00:00Z"))).toBe(
+      "Nov 26 – Dec 3 · 2,186.3 LORDS · Not final: LORDS received since the last checkpoint are not counted yet",
+    );
+  });
+});
+
+describe("buildMomentum", () => {
+  const points = buildMomentum(evidence, asOf);
+
+  it("draws no average until four final weeks exist, then the mean of those four", () => {
+    expect(points.slice(0, 3).map((p) => p.average)).toEqual([null, null, null]);
+    expect(points[3]?.average).toBe(3010.575);
+    expect(points[3]?.range).toBe("Oct 1 – Oct 8");
+  });
+
+  it("averages the four latest final weeks at a later point", () => {
+    expect(points[11]?.average).toBe(840.275);
+  });
+
+  it("draws no average at a week that can still grow, and marks it", () => {
+    expect(points[12]).toMatchObject({ allocationFinal: false, average: null, lords: 1662.7 });
+  });
+});
+
+describe("buildCumulative", () => {
+  it("ends at the final total plus what is still growing", () => {
+    const points = buildCumulative(evidence);
+
+    expect(points.at(-1)?.total).toBeCloseTo(25254.7, 6);
+    expect(points.at(-2)?.total).toBeCloseTo(23592, 6);
+  });
+
+  it("hangs every open week off a dashed segment, not only the last", () => {
+    const weeks = [
+      week("2026-11-12T00:00:00Z", "100", "10"),
+      week("2026-11-19T00:00:00Z", "50", "10"),
+      week("2026-11-26T00:00:00Z", "10", "10", false),
+      week("2026-12-03T00:00:00Z", "5", "10", false),
+    ];
+    const points = buildCumulative(weeks);
+
+    expect(points.map((p) => p.total)).toEqual([100, 150, 160, 165]);
+    expect(points.map((p) => p.solid)).toEqual([100, 150, null, null]);
+    expect(points.map((p) => p.open)).toEqual([null, 150, 160, 165]);
+    expect(points.filter((p) => !p.allocationFinal).map((p) => p.range)).toEqual([
+      "Nov 26 – Dec 3",
+      "Dec 3 – Dec 10",
     ]);
+  });
+
+  it("has no dashed part when every week is final", () => {
+    const points = buildCumulative([week("2026-11-12T00:00:00Z", "100", "10")]);
+
+    expect(points.map((p) => p.open)).toEqual([null]);
+  });
+});
+
+describe("splitSolidOpen", () => {
+  it("keeps a missing value missing on both parts", () => {
+    const split = splitSolidOpen(
+      [{ allocationFinal: true }, { allocationFinal: true }, { allocationFinal: false }],
+      (i) => [1, null, 3][i] ?? null,
+    );
+
+    expect(split).toEqual([
+      { solid: 1, open: null },
+      { solid: null, open: null },
+      { solid: null, open: 3 },
+    ]);
+  });
+});
+
+describe("periodAllocationText", () => {
+  it("names the weeks it counts, and what is still growing", () => {
+    expect(periodAllocationText(evidence, "3m")).toBe(
+      "Allocated Sep 10 – Dec 10 (3m): 23,592 LORDS + 1,662.7 LORDS still growing",
+    );
+  });
+
+  it("drops the growing part when every week is final, and says nothing for no weeks", () => {
+    expect(periodAllocationText(evidence.slice(0, 12), "3m")).toBe(
+      "Allocated Sep 10 – Dec 3 (3m): 23,592 LORDS",
+    );
+    expect(periodAllocationText([], "3m")).toBeUndefined();
   });
 });
