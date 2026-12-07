@@ -18,7 +18,8 @@ export function normalizeSourceFilter(source: string): string {
 }
 
 export function getVelordsSourceLabel(sender: string): string {
-  const normalizedSender = formatAddress(sender);
+  // The same normalization the filter uses, so a spelling that matches rows also finds its label.
+  const normalizedSender = normalizeSourceFilter(sender);
   const velordsAddress = formatAddress(
     StakingAddresses.velords[SUPPORTED_L2_CHAIN_ID] as string,
   );

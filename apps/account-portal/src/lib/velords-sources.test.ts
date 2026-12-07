@@ -22,6 +22,18 @@ describe("normalizeSourceFilter", () => {
     expect(normalizeSourceFilter("Not An Address")).toBe("not an address");
   });
 
+  it("keeps the burner's label when its spelling has spaces around it, as the filter treats it", () => {
+    expect(getVelordsSourceLabel(`  ${STORED}  `)).toBe("Game + Marketplace Fees");
+    expect(getVelordsSourceLabel(" 0x45c587318c9ebcf2fbe21febf288ee2e3597a21cd48676005a5770a50d433c5 ")).toBe(
+      "Game + Marketplace Fees",
+    );
+    expect(getVelordsSourceLabel(STORED.toUpperCase().replace("0X", "0x"))).toBe("Game + Marketplace Fees");
+  });
+
+  it("returns the sender as given when it has no label", () => {
+    expect(getVelordsSourceLabel("0xabc")).toBe("0xabc");
+  });
+
   it("is the form the label lookup recognises, whichever spelling the link used", () => {
     expect(getVelordsSourceLabel(normalizeSourceFilter("0x45c587318c9ebcf2fbe21febf288ee2e3597a21cd48676005a5770a50d433c5"))).toBe(
       "Game + Marketplace Fees",

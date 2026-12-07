@@ -6,7 +6,10 @@ import { firstWeekStartSeconds } from "./velords-analytics";
 import { poolWeekKey } from "./velords-pool";
 import {
   createPoolProvider,
+  BlockLookupError,
   createRpcLimiter,
+  describePoolFailure,
+  MalformedPoolReply,
   PUBLIC_POOL_ERROR,
   readPoolRewards,
   readPoolRewardsPublic,
@@ -526,6 +529,160 @@ describe("readPoolRewards", () => {
     });
   });
 
+  describe("the block lookup", () => {
+    const lookup = (reply: () => Promise<number>, pool: ReturnType<typeof fakePool>): PoolProvider => ({
+      ...pool.provider,
+      getBlockNumber: reply,
+    });
+
+    it("rejects a reply with no block number, and makes no contract call", async () => {
+      const pool = fakePool(evidence());
+      const none = lookup(() => Promise.resolve(undefined as unknown as number), pool);
+
+      await expect(read(pool, { provider: none })).rejects.toThrow("Block lookup returned no usable block number");
+      expect(pool.calls).toHaveLength(0);
+    });
+
+    it("rejects a number that is not a non-negative safe integer, and makes no contract call", async () => {
+      for (const bad of [1.5, -1, Number.NaN, Number.POSITIVE_INFINITY, 2 ** 53, "7" as unknown as number, null as unknown as number]) {
+        const pool = fakePool(evidence());
+
+        await expect(read(pool, { provider: lookup(() => Promise.resolve(bad), pool) }), String(bad)).rejects.toThrow(
+          "Block lookup returned no usable block number",
+        );
+        expect(pool.calls, String(bad)).toHaveLength(0);
+      }
+    });
+
+    it("accepts block 0, and a real provider's reply with no result is rejected before any contract call", async () => {
+      const zero = fakePool({ ...evidence(), blockNumber: 0 });
+      await expect(read(zero)).resolves.toMatchObject({ blockNumber: 0 });
+
+      const methods: string[] = [];
+      const upstream = ((_url: unknown, init: { body: string }) => {
+        const body = JSON.parse(init.body) as { id: number; method: string };
+        methods.push(body.method);
+        // A node that answers without a `result`: starknet.js hands back undefined.
+        return Promise.resolve(Response.json({ jsonrpc: "2.0", id: body.id }));
+      }) as unknown as typeof fetch;
+
+      await expect(
+        readPoolRewards({
+          provider: createPoolProvider("https://rpc.example.test/key", upstream),
+          poolAddress: POOL,
+          startSeconds: DEC_03,
+          endSeconds: DEC_03 + 100,
+          nowMs: ms("2026-12-07T10:30:00Z"),
+          cache,
+          sleep: () => Promise.resolve(),
+        }),
+      ).rejects.toThrow("Block lookup returned no usable block number");
+      expect(methods).toEqual(["starknet_blockNumber"]);
+    });
+  });
+
+  describe("a read that finishes late", () => {
+    it("cannot remove a final allocation a newer read has cached: a delayed block-100 read after a block-101 read", async () => {
+      const KEY = `${POOL}:${NOV_26}`;
+      // Block 101: the checkpoint has made Nov 26 final, at 30.
+      const newer = fakePool({
+        tokens: { [NOV_26]: parseEther("30"), [DEC_03]: parseEther("20") },
+        supply: { [NOV_26]: parseEther("1000"), [DEC_03]: parseEther("1000") },
+        lastTokenTime: sec("2026-12-07T10:24:00Z"),
+        timeCursor: sec("2026-12-07T00:00:00Z"),
+        blockNumber: 101,
+      });
+      // Block 100: Nov 26 is still growing, at 10, and the node answers its allocation late.
+      const older = fakePool({
+        tokens: { [NOV_26]: parseEther("10"), [DEC_03]: parseEther("5") },
+        supply: { [NOV_26]: parseEther("1000"), [DEC_03]: parseEther("1000") },
+        lastTokenTime: sec("2026-12-02T00:00:00Z"),
+        timeCursor: sec("2026-12-07T00:00:00Z"),
+        blockNumber: 100,
+      });
+      let release: () => void = () => undefined;
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const delayed: PoolProvider = {
+        ...older.provider,
+        callContract: async (call, block) => {
+          if (call.entrypoint === "get_tokens_per_week") await gate;
+          return older.provider.callContract(call, block);
+        },
+      };
+      const args = { cache, nowMs: ms("2026-12-07T10:30:00Z"), sleep: () => Promise.resolve() };
+
+      const slow = read({ provider: delayed }, { ...args, limiter: createRpcLimiter(6) });
+      await tick();
+      await read(newer, { ...args, limiter: createRpcLimiter(6) });
+      expect(cache.get(KEY)?.allocationWei).toBe(parseEther("30"));
+
+      release();
+      const result = await slow;
+
+      expect(result.blockNumber).toBe(100);
+      expect(result.weeks[0]).toMatchObject({ allocationFinal: false, allocationWei: parseEther("10").toString() });
+      expect(cache.get(KEY)?.allocationWei).toBe(parseEther("30"));
+    });
+  });
+
+  describe("a read that has failed", () => {
+    it("starts few of its queued weekly calls: a cold 52-week read whose first allocation fails starts 9 of 106 calls", async () => {
+      const pool = fakePool(evidence());
+      let started = 0;
+      const failing: PoolProvider = {
+        ...pool.provider,
+        callContract: (call, block) => {
+          started++;
+          return call.entrypoint === "get_tokens_per_week"
+            ? Promise.reject(new Error("Contract not found"))
+            : pool.provider.callContract(call, block);
+        },
+      };
+
+      await expect(
+        read(pool, { provider: failing, startSeconds: sec("2025-12-11T00:00:00Z"), limiter: createRpcLimiter(6) }),
+      ).rejects.toThrow("Contract not found");
+
+      // Two cursor reads, then the seven weekly calls that had a slot before the first allocation failed.
+      expect(started).toBe(9);
+      expect(started).toBeLessThan(106);
+    });
+
+    it("reports the first real failure, not an aborted queued call", async () => {
+      const pool = fakePool(evidence());
+      const failing: PoolProvider = {
+        ...pool.provider,
+        callContract: (call, block) =>
+          call.entrypoint === "get_ve_supply"
+            ? Promise.reject(new Error("Contract not found"))
+            : pool.provider.callContract(call, block),
+      };
+
+      await expect(
+        read(pool, { provider: failing, startSeconds: sec("2025-12-11T00:00:00Z"), limiter: createRpcLimiter(6) }),
+      ).rejects.toThrow("Contract not found");
+    });
+
+    it("lets the next read use the slots at once", async () => {
+      const pool = fakePool(evidence());
+      const failing: PoolProvider = {
+        ...pool.provider,
+        callContract: (call, block) =>
+          call.entrypoint === "get_tokens_per_week"
+            ? Promise.reject(new Error("Contract not found"))
+            : pool.provider.callContract(call, block),
+      };
+      const limiter = createRpcLimiter(6);
+
+      await read(pool, { provider: failing, startSeconds: sec("2025-12-11T00:00:00Z"), limiter }).catch(() => undefined);
+      const next = await read(pool, { cache: new Map(), limiter });
+
+      expect(next.weeks).toHaveLength(2);
+    });
+  });
+
   describe("the six-call limit", () => {
     it("holds for one cold read of a year of weeks", async () => {
       const pool = fakePool(evidence());
@@ -587,10 +744,14 @@ describe("createRpcLimiter", () => {
 });
 
 describe("readPoolRewardsPublic", () => {
-  const throwing = (message: string): PoolProvider => ({
-    getBlockNumber: () => Promise.reject(new Error(message)),
-    callContract: () => Promise.reject(new Error(message)),
-  });
+  const throwing = (message: string, name?: string): PoolProvider => {
+    const failure = () => {
+      const error = new Error(message);
+      if (name) error.name = name;
+      return Promise.reject(error);
+    };
+    return { getBlockNumber: failure, callContract: failure };
+  };
   const args = (provider: PoolProvider) => ({
     provider,
     poolAddress: POOL,
@@ -619,14 +780,35 @@ describe("readPoolRewardsPublic", () => {
     expect(String(error.stack ?? "")).not.toContain("SECRETKEY");
   });
 
-  it("logs the cause on the server without any URL", async () => {
-    const upstream = "fetch to https://starknet-mainnet.g.alchemy.com/starknet/version/rpc/v0_9/SECRETKEY failed: ECONNRESET";
+  it("logs a fixed category, never the upstream's words: an error carrying a credential that is not a URL leaves no trace", async () => {
+    const credential = "sk_live_9f3a7c2e1b";
     const log = vi.fn();
+    const poisoned = new Error(`rejected header X-Api-Key: ${credential} for https://rpc.example/${credential}`);
+    poisoned.name = `Key_${credential}`;
 
-    await readPoolRewardsPublic(args(throwing(upstream)), log).catch(() => undefined);
+    await readPoolRewardsPublic(args(throwing(poisoned.message, poisoned.name)), log).catch(() => undefined);
 
     expect(log).toHaveBeenCalledTimes(1);
-    expect(log).toHaveBeenCalledWith("Pool rewards read failed: Error: fetch to [url] failed: ECONNRESET");
+    expect(log).toHaveBeenCalledWith("Pool rewards read failed: other");
+    expect(JSON.stringify(log.mock.calls)).not.toContain(credential);
+    expect(JSON.stringify(log.mock.calls)).not.toContain("X-Api-Key");
+  });
+
+  it("logs the numeric status of a failed HTTP reply, and only from the text createPoolProvider writes", async () => {
+    const log = vi.fn();
+
+    await readPoolRewardsPublic(args(throwing("HTTP 503")), log).catch(() => undefined);
+    expect(log).toHaveBeenLastCalledWith("Pool rewards read failed: http 503");
+
+    // The same words with anything extra, or a bare `status` property, are the upstream's, not ours.
+    expect(describePoolFailure(new Error("HTTP 503 key=sk_live_1"))).toBe("other");
+    expect(describePoolFailure(Object.assign(new Error("boom"), { status: 503 }))).toBe("other");
+    expect(describePoolFailure("HTTP 503")).toBe("other");
+  });
+
+  it("names a malformed reply and a bad block lookup by category", () => {
+    expect(describePoolFailure(new MalformedPoolReply("get_ve_supply"))).toBe("malformed reply");
+    expect(describePoolFailure(new BlockLookupError())).toBe("block lookup");
   });
 
   it("passes a successful read through unchanged", async () => {
