@@ -193,6 +193,7 @@ export function VeLordsRewardsChart({
               type="monotone"
               yAxisId="apy"
               stroke="var(--color-apy)"
+              strokeWidth={2}
               fill="var(--color-apy)"
               activeDot={{ r: 8 }}
             />
