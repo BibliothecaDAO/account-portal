@@ -19,7 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
 import { toast } from "@/hooks/use-toast";
-import { parseOptionalStakeAmount } from "@/lib/velords-utils";
+import { formatLockExtension, parseOptionalStakeAmount } from "@/lib/velords-utils";
 import { getTimeUntil, toWeeks, WEEK_IN_SECONDS } from "@/utils/time";
 import { formatNumber, SUPPORTED_L2_CHAIN_ID } from "@/utils/utils";
 import { useAccount, useContract } from "@starknet-start/react";
@@ -284,7 +284,7 @@ export function StakeDialog({
             <Label>
               {isLockExpired
                 ? "Lock Duration"
-                : `Lock Duration (+${lockWeeks} weeks)`}
+                : formatLockExtension(lockWeeks)}
             </Label>
             <Slider
               className="my-2"

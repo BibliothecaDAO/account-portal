@@ -113,6 +113,11 @@ export function formatStakedShare(sharePercent: number): string {
   return `${Math.round(sharePercent)}%`;
 }
 
+/** The lock slider's label: "Lock Duration (+1 week)", never "(+1 weeks)". */
+export function formatLockExtension(weeks: number): string {
+  return `Lock Duration (+${weeks} week${weeks === 1 ? "" : "s"})`;
+}
+
 export const UNKNOWN_VALUE = "—";
 
 /** `undefined` while loading, so the caller shows a skeleton; a value that never came is "—", not 0. */

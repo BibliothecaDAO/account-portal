@@ -4,6 +4,7 @@ import { parseEther } from "viem";
 
 import {
   buildVelordsSummary,
+  formatLockExtension,
   calculateSharePercent,
   calculateStakedSharePercent,
   computeTvlUsd,
@@ -144,5 +145,13 @@ describe("buildVelordsSummary", () => {
       "veLords Dashboard (3m) | TVL: — | Locked: — | Rewards (4 weeks): — | APY: — | Updated: 2026-11-02",
     );
     expect(summary).not.toContain("$0");
+  });
+});
+
+describe("formatLockExtension", () => {
+  it("counts weeks, singular for one", () => {
+    expect(formatLockExtension(0)).toBe("Lock Duration (+0 weeks)");
+    expect(formatLockExtension(1)).toBe("Lock Duration (+1 week)");
+    expect(formatLockExtension(52)).toBe("Lock Duration (+52 weeks)");
   });
 });
