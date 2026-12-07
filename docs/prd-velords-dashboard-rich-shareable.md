@@ -227,7 +227,7 @@ All formula implementations must be shared between KPI and chart usage paths.
 - Route: `/velords`.
 - Search schema:
   - `period` default `3m`,
-  - `view` default `overview`,
+  - `view` default `breakdown`,
   - `source` optional.
 - Invalid values normalize to defaults.
 
@@ -296,7 +296,7 @@ All formula implementations must be shared between KPI and chart usage paths.
 
 ### 15.1 Functional
 - Connected wallet vs disconnected wallet.
-- Each period (`3m`, `6m`, `1y`) and each view (`overview`, `sources`, `locks`).
+- Each period (`3m`, `6m`, `1y`) and each view (`breakdown`, `trends`).
 - Valid source filter and invalid source filter.
 - Copy link and copy summary actions.
 
