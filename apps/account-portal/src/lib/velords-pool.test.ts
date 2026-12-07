@@ -5,6 +5,7 @@ import {
   allocationTooltip,
   buildCumulative,
   buildMomentum,
+  currentWeek,
   formatShortDate,
   formatWeekRange,
   fourFinalWeeks,
@@ -18,7 +19,6 @@ import {
   toChartPoints,
   trailingApy,
   trailingApyHint,
-  weeklyApyPercent,
 } from "./velords-pool";
 import { evidenceAsOf, evidenceWeeks, poolWeek, sec } from "./velords-pool.fixtures";
 
@@ -39,24 +39,12 @@ describe("dates", () => {
   });
 });
 
-describe("weeklyApyPercent", () => {
-  it("is the week's allocation times 52 over that week's ve supply", () => {
-    expect(weeklyApyPercent(wei("1000"), wei("10000000"))).toBe(0.52);
-  });
-
-  it("is 0 for an empty week with supply, and null where no supply backs it", () => {
-    expect(weeklyApyPercent(0n, wei("10000000"))).toBe(0);
-    expect(weeklyApyPercent(wei("1000"), 0n)).toBeNull();
-    expect(weeklyApyPercent(wei("1000"), null)).toBeNull();
-  });
-});
-
 describe("tiles on the evidence weeks", () => {
   it("take the latest final week, not the one still growing", () => {
     expect(latestFinalWeek(evidence)?.allocationWei).toBe(wei("2186.3").toString());
     expect(trailingApyHint(evidence, { status: "unknown" })).toBeUndefined();
-    expect(poolTiles(evidence).finalWeek).toEqual({ lords: "2,186", hint: "Nov 26 – Dec 3" });
-    expect(poolTiles(evidence).fourWeeks).toEqual({ lords: "3,361", hint: "Nov 5 – Dec 3" });
+    expect(poolTiles(evidence, asOf).finalWeek).toEqual({ lords: "2,186", hint: "Nov 26 – Dec 3" });
+    expect(poolTiles(evidence, asOf).fourWeeks).toEqual({ lords: "3,361", hint: "Nov 5 – Dec 3" });
   });
 
   it("sum the four latest final weeks by date, the empty one included", () => {
@@ -71,6 +59,25 @@ describe("tiles on the evidence weeks", () => {
     const skippingEmpty = evidence.filter((w) => w.allocationWei !== "0");
     const skipped = trailingApy(skippingEmpty);
     expect(skipped.status === "value" && skipped.percent.toFixed(2)).toBe("0.88");
+  });
+
+  it("show the allocation booked so far for the week that holds now, with its dates and that it can still grow", () => {
+    expect(poolTiles(evidence, asOf).currentWeek).toEqual({
+      lords: "1,662.7",
+      hint: "Dec 3 – Dec 10 · still growing",
+    });
+    expect(currentWeek(evidence, asOf)?.allocationFinal).toBe(false);
+  });
+
+  it("take the week by the read's moment: Thursday 00:00 starts the next week, and the second before ends the last", () => {
+    expect(currentWeek(evidence, sec("2026-12-03T00:00:00Z"))?.weekStart).toBe(sec("2026-12-03T00:00:00Z"));
+    expect(currentWeek(evidence, sec("2026-12-02T23:59:59Z"))?.weekStart).toBe(sec("2026-11-26T00:00:00Z"));
+  });
+
+  it("have no current week when the read's weeks end before now", () => {
+    expect(currentWeek(evidence, sec("2026-12-10T00:00:00Z"))).toBeUndefined();
+    expect(poolTiles(evidence, sec("2026-12-10T00:00:00Z")).currentWeek).toBeUndefined();
+    expect(poolTiles([], asOf).currentWeek).toBeUndefined();
   });
 
   it("name the weeks under the APY", () => {

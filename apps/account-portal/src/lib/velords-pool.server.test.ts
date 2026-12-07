@@ -96,7 +96,6 @@ describe("readPoolRewards", () => {
         allocationWei: parseEther("2186.3").toString(),
         allocationFinal: true,
         veSupplyWei: parseEther("16748230.3").toString(),
-        apyPercent: 0.6788,
       },
       {
         weekStart: DEC_03,
@@ -104,7 +103,6 @@ describe("readPoolRewards", () => {
         allocationWei: parseEther("1662.7").toString(),
         allocationFinal: false,
         veSupplyWei: parseEther("16673637.9").toString(),
-        apyPercent: 0.51854,
       },
     ]);
   });
@@ -168,7 +166,7 @@ describe("readPoolRewards", () => {
 
       const lagging = await read(pool, args);
 
-      expect(lagging.weeks[0]).toMatchObject({ weekStart: DEC_10, veSupplyWei: null, apyPercent: null });
+      expect(lagging.weeks[0]).toMatchObject({ weekStart: DEC_10, veSupplyWei: null });
       expect(pool.reads("get_ve_supply")).toHaveLength(0);
       expect([...cache.values()].every((entry) => entry.veSupplyWei === undefined)).toBe(true);
 
@@ -177,11 +175,10 @@ describe("readPoolRewards", () => {
 
       expect(advanced.weeks[0]).toMatchObject({
         veSupplyWei: parseEther("16600000").toString(),
-        apyPercent: 0.01253,
       });
     });
 
-    it("is read for a week that allocated nothing, so its APY is 0, and null when the supply is 0", async () => {
+    it("is read for a week that allocated nothing, and is 0 where the pool records 0", async () => {
       const ledger = {
         ...evidence(),
         tokens: { [NOV_26]: 0n, [DEC_03]: parseEther("10") },
@@ -191,8 +188,8 @@ describe("readPoolRewards", () => {
 
       const { weeks } = await read(pool);
 
-      expect(weeks[0]).toMatchObject({ allocationWei: "0", veSupplyWei: parseEther("1000").toString(), apyPercent: 0 });
-      expect(weeks[1]).toMatchObject({ veSupplyWei: "0", apyPercent: null });
+      expect(weeks[0]).toMatchObject({ allocationWei: "0", veSupplyWei: parseEther("1000").toString() });
+      expect(weeks[1]).toMatchObject({ veSupplyWei: "0" });
     });
   });
 

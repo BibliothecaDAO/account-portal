@@ -1,9 +1,5 @@
 import type { PoolRewards, PoolWeek } from "./velords-pool";
-import {
-  POOL_WEEK_SECONDS,
-  poolWeekStarts,
-  weeklyApyPercent,
-} from "./velords-pool";
+import { POOL_WEEK_SECONDS, poolWeekStarts } from "./velords-pool";
 
 /** The two provider calls the reader needs, so a caller can pass any provider. */
 export interface PoolProvider {
@@ -157,10 +153,6 @@ export async function readPoolRewards({
       allocationWei: entry.allocationWei.toString(),
       allocationFinal,
       veSupplyWei: supplyReady ? (entry.veSupplyWei ?? 0n).toString() : null,
-      apyPercent: weeklyApyPercent(
-        entry.allocationWei,
-        supplyReady ? (entry.veSupplyWei ?? 0n) : null,
-      ),
     };
   });
 

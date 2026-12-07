@@ -277,7 +277,6 @@ export function VelordsTrendsPanel({
             <ChartTooltip
               content={
                 <PoolTooltip
-                  showApy={false}
                   extra={(point) =>
                     point.average !== null && point.average !== undefined ? (
                       <p className="text-muted-foreground">

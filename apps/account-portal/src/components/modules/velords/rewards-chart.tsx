@@ -5,15 +5,8 @@ import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { SectionCard } from "@/components/ui/section-card";
 import type { PoolRewards } from "@/lib/velords-pool";
-import { splitSolidOpen, toChartPoints } from "@/lib/velords-pool";
-import {
-  Bar,
-  CartesianGrid,
-  ComposedChart,
-  Line,
-  XAxis,
-  YAxis,
-} from "recharts";
+import { toChartPoints } from "@/lib/velords-pool";
+import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 
 import {
   barLegend,
@@ -38,12 +31,11 @@ function compactNumber(value: number) {
 
 const chartConfig = {
   lords: { label: "LORDS allocated", color: "var(--chart-1)" },
-  apy: { label: "APY %", color: "var(--chart-4)" },
 } satisfies ChartConfig;
 
 type Period = "3m" | "6m" | "1y";
 
-/** What the reward pool allocates to holders each week, with the APY that implies. Props in, no fetching. */
+/** What the reward pool allocates to holders each week. Props in, no fetching. */
 export function VeLordsRewardsChart({
   rewards,
   selectedPeriod,
@@ -71,14 +63,6 @@ export function VeLordsRewardsChart({
     () => toChartPoints(rewards?.weeks ?? [], rewards?.asOf ?? 0),
     [rewards],
   );
-  const data = useMemo(() => {
-    const split = splitSolidOpen(points, (i) => points[i]?.apy ?? null);
-    return points.map((point, i) => ({
-      ...point,
-      apyFinal: split[i]?.solid ?? null,
-      apyOpen: split[i]?.open ?? null,
-    }));
-  }, [points]);
   const anyOpen = points.some((point) => !point.allocationFinal);
   const paidAnything = points.some((point) => point.lords > 0);
 
@@ -121,8 +105,8 @@ export function VeLordsRewardsChart({
             config={chartConfig}
             className="!aspect-auto h-80 w-full sm:h-96"
           >
-            <ComposedChart
-              data={data}
+            <BarChart
+              data={points}
               margin={{ top: 8, right: 0, left: 0, bottom: 0 }}
             >
               <HatchDefs id={hatchId} />
@@ -139,60 +123,13 @@ export function VeLordsRewardsChart({
                 tickLine={false}
                 tickFormatter={compactNumber}
               />
-              <YAxis
-                yAxisId="apy"
-                orientation="right"
-                width={40}
-                tickLine={false}
-                tickFormatter={(value: number) => `${compactNumber(value)}%`}
-              />
               <ChartTooltip content={<PoolTooltip />} />
               <Bar dataKey="lords" yAxisId="amount" radius={[4, 4, 0, 0]}>
                 {weekCells(points, hatchId)}
               </Bar>
-              <Line
-                dataKey="apyFinal"
-                yAxisId="apy"
-                type="monotone"
-                stroke="var(--color-apy)"
-                strokeWidth={2}
-                connectNulls={false}
-                activeDot={{ r: 6 }}
-                isAnimationActive={false}
-              />
-              <Line
-                dataKey="apyOpen"
-                yAxisId="apy"
-                type="monotone"
-                stroke="var(--color-apy)"
-                strokeWidth={2}
-                strokeDasharray="4 3"
-                connectNulls={false}
-                isAnimationActive={false}
-                dot={(dot: {
-                  cx?: number;
-                  cy?: number;
-                  index?: number;
-                }) => {
-                  const point = dot.index === undefined ? undefined : points[dot.index];
-                  return point && !point.allocationFinal ? (
-                    <circle
-                      key={dot.index}
-                      cx={dot.cx}
-                      cy={dot.cy}
-                      r={4}
-                      fill="var(--card)"
-                      stroke="var(--color-apy)"
-                      strokeWidth={2}
-                    />
-                  ) : (
-                    <g key={dot.index} />
-                  );
-                }}
-              />
-            </ComposedChart>
+            </BarChart>
           </ChartContainer>
-          <PoolLegend entries={barLegend([{ label: "APY %", kind: "line" }])} />
+          <PoolLegend entries={barLegend()} />
         </>
       )}
     </SectionCard>

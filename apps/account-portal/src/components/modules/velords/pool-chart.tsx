@@ -129,20 +129,14 @@ export function PoolLegend({
   );
 }
 
-const percentFormatter = new Intl.NumberFormat("en-US", {
-  maximumFractionDigits: 2,
-});
-
-/** The hover card for a pool week: its range, allocation, whether it is final, and its APY. */
+/** The hover card for a pool week: its range, allocation and whether it is final. */
 export function PoolTooltip({
   active,
   payload,
-  showApy = true,
   extra,
 }: {
   active?: boolean;
   payload?: { payload?: PoolChartPoint & { average?: number | null } }[];
-  showApy?: boolean;
   extra?: (point: PoolChartPoint & { average?: number | null }) => ReactNode;
 }) {
   const point = payload?.[0]?.payload;
@@ -150,12 +144,6 @@ export function PoolTooltip({
   return (
     <div className="border-border/50 bg-background grid max-w-64 gap-1 rounded-lg border px-2.5 py-1.5 text-xs shadow-xl">
       <p className="font-medium">{allocationTooltip(point)}</p>
-      {showApy && point.apy !== null ? (
-        <p className="text-muted-foreground">
-          {percentFormatter.format(point.apy)}%{" "}
-          {point.allocationFinal ? "APY" : "APY so far"}
-        </p>
-      ) : null}
       {extra?.(point)}
     </div>
   );

@@ -1,6 +1,6 @@
 import { parseEther } from "viem";
 
-import { POOL_WEEK_SECONDS, weeklyApyPercent } from "./velords-pool";
+import { POOL_WEEK_SECONDS } from "./velords-pool";
 import type { PoolRewards, PoolWeek } from "./velords-pool";
 
 /** Unix seconds of an ISO instant. */
@@ -22,7 +22,6 @@ export function poolWeek(
     allocationWei: allocation.toString(),
     allocationFinal: final,
     veSupplyWei: veSupply === null ? null : veSupply.toString(),
-    apyPercent: weeklyApyPercent(allocation, veSupply),
   };
 }
 

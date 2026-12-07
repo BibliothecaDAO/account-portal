@@ -15,8 +15,6 @@ export interface PoolWeek {
   allocationFinal: boolean;
   /** The pool's total ve supply for the week; `null` until the pool's time cursor has passed the week's start. */
   veSupplyWei: string | null;
-  /** `allocation × 52 ÷ veSupply × 100`; `null` when the supply is not recorded or is 0. */
-  apyPercent: number | null;
 }
 
 /** What the reader returns: its weeks, and the moment they describe. */
@@ -56,15 +54,6 @@ export function poolWeekStarts(
 function percentOf(numerator: bigint, denominator: bigint): number {
   if (denominator <= 0n || numerator <= 0n) return 0;
   return Number((numerator * 10_000_000n) / denominator) / 100_000;
-}
-
-/** A week's APY: its allocation times 52, over that week's ve supply. `null` when no supply backs it. */
-export function weeklyApyPercent(
-  allocationWei: bigint,
-  veSupplyWei: bigint | null,
-): number | null {
-  if (veSupplyWei === null || veSupplyWei <= 0n) return null;
-  return percentOf(allocationWei * 52n, veSupplyWei);
 }
 
 /* -------------------------------------------------------------------------- */
@@ -194,12 +183,25 @@ const twoDecimals = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 })
 export interface PoolTiles {
   finalWeek?: { lords: string; hint: string };
   fourWeeks?: { lords: string; hint: string };
+  /** The allocation booked so far for the week that holds the read's moment. It can still grow. */
+  currentWeek?: { lords: string; hint: string };
   apy?: { percent: string };
   /** The line under the APY tile: its weeks, or why it has no figure. */
   apyHint?: string;
 }
 
-export function poolTiles(weeks: PoolWeek[]): PoolTiles {
+/** The week that contains `asOfSeconds`. Its end is past the last checkpoint, so it is never final. */
+export function currentWeek(
+  weeks: PoolWeek[],
+  asOfSeconds: number,
+): PoolWeek | undefined {
+  return weeks.find((w) => w.weekStart <= asOfSeconds && asOfSeconds < w.weekEnd);
+}
+
+const oneDecimal = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
+
+export function poolTiles(weeks: PoolWeek[], asOfSeconds: number): PoolTiles {
+  const current = currentWeek(weeks, asOfSeconds);
   const final = latestFinalWeek(weeks);
   const fourWei = fourFinalWeeksWei(weeks);
   const fourRange = fourFinalWeeksRange(weeks);
@@ -218,6 +220,12 @@ export function poolTiles(weeks: PoolWeek[]): PoolTiles {
             hint: fourRange,
           }
         : undefined,
+    currentWeek: current
+      ? {
+          lords: oneDecimal.format(Number(formatUnits(BigInt(current.allocationWei), 18))),
+          hint: `${weekRange(current)} · still growing`,
+        }
+      : undefined,
     apy: apy.status === "value" ? { percent: twoDecimals.format(apy.percent) } : undefined,
     apyHint: trailingApyHint(weeks, apy),
   };
@@ -284,8 +292,6 @@ export interface PoolChartPoint {
   range: string;
   /** LORDS allocated for the week. */
   lords: number;
-  /** The week's APY, `null` where none is defined. */
-  apy: number | null;
   allocationFinal: boolean;
   /** The week has not ended yet. */
   current: boolean;
@@ -300,7 +306,6 @@ export function toChartPoints(
     weekEnd: w.weekEnd,
     range: weekRange(w),
     lords: Number(formatUnits(BigInt(w.allocationWei), 18)),
-    apy: w.apyPercent,
     allocationFinal: w.allocationFinal,
     current: w.weekEnd > asOfSeconds,
   }));
