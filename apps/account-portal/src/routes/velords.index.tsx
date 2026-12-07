@@ -127,8 +127,11 @@ function RouteComponent() {
   } = velordsData;
   const sourceAddressUrl = (sender: string) => explorer.contract(sender);
 
-  const poolWeeks = poolQuery.data?.weeks;
-  const tiles = poolWeeks ? poolTiles(poolWeeks, poolQuery.data?.asOf ?? 0) : undefined;
+  // After a failed refetch the query still holds its last good data. Nothing derived from it is
+  // shown or copied: every pool figure reads as unknown, and the cards show their error.
+  const poolData = poolQuery.isError ? undefined : poolQuery.data;
+  const poolWeeks = poolData?.weeks;
+  const tiles = poolWeeks ? poolTiles(poolWeeks, poolData?.asOf ?? 0) : undefined;
 
   const rewardsFinalWeek = knownOrUnknown(
     tiles?.finalWeek?.lords,
@@ -283,7 +286,7 @@ function RouteComponent() {
           <Suspense fallback={<Skeleton className="h-96 w-full rounded-xl" />}>
             <VeLordsRewardsChart
               selectedPeriod={selectedPeriod}
-              rewards={poolQuery.data}
+              rewards={poolData}
               onTimePeriodChange={handleTimePeriodChange}
               isLoading={poolQuery.isLoading}
               isError={poolQuery.isError}
@@ -323,7 +326,7 @@ function RouteComponent() {
                 fallback={<Skeleton className="h-160 w-full rounded-xl" />}
               >
                 <VelordsTrendsPanel
-                  pool={poolQuery.data}
+                  pool={poolData}
                   period={selectedPeriod}
                   rewardsWeekly={rewardsSeriesQuery.data?.weekly ?? []}
                   lockWeekly={lockActivityQuery.data?.weekly ?? []}

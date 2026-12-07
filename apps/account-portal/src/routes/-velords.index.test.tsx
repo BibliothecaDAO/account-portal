@@ -50,6 +50,26 @@ vi.mock("@/lib/getVeLordsAnalytics", () => ({
 vi.mock("@/lib/getVeLordsPoolRewards", () => ({
   getVelordsPoolRewardsQueryOptions: () => ({ kind: "pool" }),
 }));
+/**
+ * Buttons record their click handlers by label, so a test can press "Copy summary" without a DOM.
+ */
+const clicks = vi.hoisted(() => ({} as Record<string, () => unknown>));
+vi.mock("@/components/ui/button", () => {
+  const textOf = (node: unknown): string => {
+    if (typeof node === "string") return node;
+    if (Array.isArray(node)) return node.map(textOf).join("");
+    if (node && typeof node === "object" && "props" in node) {
+      return textOf((node as { props: { children?: unknown } }).props.children);
+    }
+    return "";
+  };
+  return {
+    Button: ({ children, onClick }: { children?: React.ReactNode; onClick?: () => unknown }) => {
+      if (onClick) clicks[textOf(children).trim()] = onClick;
+      return <button>{children}</button>;
+    },
+  };
+});
 vi.mock("@/lib/velords-sources", () => ({
   getVelordsSourceLabel: (sender: string) => sender,
 }));
@@ -290,6 +310,81 @@ describe("veLords tiles", () => {
 /** The text of the personal row's value cell. */
 const personalValue = (html: string) =>
   /Last final week at your share<\/dt><dd[^>]*><div[^>]*>(?:<span[^>]*>)?([^<]*)</.exec(html)?.[1];
+
+describe("a failed refetch after a success", () => {
+  /** What React Query holds after a refetch fails: the last good data, with the error on top. */
+  const staleError: Query = { data: evidenceRewards, isLoading: false, isError: true };
+  const withWallet = () => {
+    mocks.velordsData = {
+      isTVLLoading: true,
+      userBalanceRaw: parseEther("1000"),
+      totalSupplyRaw: parseEther("16673638"),
+    };
+  };
+
+  it("shows the success state first, as a control", async () => {
+    withWallet();
+    const html = await renderPage();
+
+    expect(html).toContain(">1,662.7<");
+    expect(html).toContain(">~0.13 LORDS<");
+  });
+
+  it("shows no figure derived from the old data: not Current Week, not the tiles, not the personal row", async () => {
+    withWallet();
+    mocks.pool = staleError;
+    const html = await renderPage();
+
+    expect(html).not.toContain("1,662.7");
+    expect(html).not.toContain("2,186.3");
+    expect(html).not.toContain("3,361.1");
+    expect(html).not.toContain("~0.13 LORDS");
+    expect(html).not.toContain("0.26%");
+    expect(html).not.toContain("still growing");
+    expect(html).toContain("Pool rewards could not be read. Reload the page to try again.");
+    expect(dashes(metrics(html))).toBe(4);
+    expect(personalValue(html)).toBe("—");
+  });
+
+  it("draws no bars and says nothing about weeks that can still grow, on the chart", async () => {
+    mocks.pool = staleError;
+    const html = await renderPage();
+
+    expect(html).not.toContain("Hatched weeks can still grow.");
+    expect(html).not.toContain("LORDS allocated");
+  });
+
+  it("shows the pool cards of Trends as errors, with no period total", async () => {
+    mocks.search = { period: "3m", view: "trends" };
+    mocks.pool = staleError;
+    const html = await renderPage();
+
+    expect(html).not.toContain("Allocated Sep 10");
+    expect(html).not.toContain("4-week average");
+    expect(html.split("Pool rewards could not be read. Reload the page to try again.").length - 1).toBeGreaterThanOrEqual(3);
+  });
+
+  it("copies no pool figure", async () => {
+    const writeText = vi.fn((_text: string) => Promise.resolve());
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
+
+    mocks.pool = pool(evidenceRewards);
+    await renderPage();
+    await clicks["Copy summary"]?.();
+    expect(writeText).toHaveBeenLastCalledWith(
+      expect.stringContaining("Rewards, 4 final weeks (Nov 5 to Dec 3): 3,361.1 LORDS | APY, same 4 weeks: 0.26%"),
+    );
+
+    mocks.pool = staleError;
+    await renderPage();
+    await clicks["Copy summary"]?.();
+    const copied = String(writeText.mock.calls.at(-1)?.[0]);
+    expect(copied).toContain("Rewards, 4 final weeks: — | APY, same 4 weeks: —");
+    expect(copied).not.toContain("3,361");
+    expect(copied).not.toContain("0.26");
+    vi.unstubAllGlobals();
+  });
+});
 
 describe("personal row", () => {
   const balances = (userBalanceRaw: bigint | undefined, totalSupplyRaw: bigint | undefined) => {

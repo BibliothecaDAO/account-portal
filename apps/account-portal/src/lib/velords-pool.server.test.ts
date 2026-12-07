@@ -1,7 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { hash } from "starknet";
 import { parseEther } from "viem";
 
-import { OPEN_WEEK_TTL_MS, readPoolRewards } from "./velords-pool.server";
+import { firstWeekStartSeconds } from "./velords-analytics";
+import { poolWeekKey } from "./velords-pool";
+import {
+  createPoolProvider,
+  createRpcLimiter,
+  PUBLIC_POOL_ERROR,
+  readPoolRewards,
+  readPoolRewardsPublic,
+} from "./velords-pool.server";
 import type { PoolProvider, PoolWeekCache } from "./velords-pool.server";
 
 const POOL = "0x91b13b83e5c34112aa066a844d4cbe6af99b3d134293829ca1730ea4869a71";
@@ -9,6 +18,7 @@ const sec = (iso: string) => Date.parse(iso) / 1000;
 const ms = (iso: string) => Date.parse(iso);
 const hex = (n: bigint) => `0x${n.toString(16)}`;
 const u256 = (n: bigint) => [hex(n & (2n ** 128n - 1n)), hex(n >> 128n)];
+const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 const NOV_26 = sec("2026-11-26T00:00:00Z");
 const DEC_03 = sec("2026-12-03T00:00:00Z");
@@ -22,18 +32,24 @@ interface Ledger {
   blockNumber?: number;
 }
 
-/** A pool with a mutable ledger, answering the reads at the block asked for and recording each call. */
+/** A pool with a mutable ledger, answering the reads and recording each call and the calls in flight. */
 function fakePool(ledger: Ledger) {
   const calls: { entrypoint: string; calldata: string[]; block?: number }[] = [];
   let inFlight = 0;
   let peak = 0;
+  const enter = async () => {
+    inFlight++;
+    peak = Math.max(peak, inFlight);
+    await tick();
+    inFlight--;
+  };
   const provider: PoolProvider = {
-    getBlockNumber: () => Promise.resolve(ledger.blockNumber ?? 19_128_782),
+    getBlockNumber: async () => {
+      await enter();
+      return ledger.blockNumber ?? 19_128_782;
+    },
     callContract: async ({ entrypoint, calldata }, block) => {
-      inFlight++;
-      peak = Math.max(peak, inFlight);
-      await Promise.resolve();
-      inFlight--;
+      await enter();
       calls.push({ entrypoint, calldata, block });
       const week = Number(calldata[0]);
       switch (entrypoint) {
@@ -51,7 +67,7 @@ function fakePool(ledger: Ledger) {
     },
   };
   const reads = (entrypoint: string) => calls.filter((c) => c.entrypoint === entrypoint);
-  return { provider, calls, reads, peak: () => peak };
+  return { provider, calls, reads, peak: () => peak, ledger };
 }
 
 const evidence = (): Ledger => ({
@@ -70,7 +86,10 @@ describe("readPoolRewards", () => {
     cache = new Map();
   });
 
-  const read = (pool: ReturnType<typeof fakePool>, over: Partial<Parameters<typeof readPoolRewards>[0]> = {}) =>
+  const read = (
+    pool: { provider: PoolProvider },
+    over: Partial<Parameters<typeof readPoolRewards>[0]> = {},
+  ) =>
     readPoolRewards({
       provider: pool.provider,
       poolAddress: POOL,
@@ -113,10 +132,9 @@ describe("readPoolRewards", () => {
     await read(pool);
 
     expect(pool.calls.every((c) => c.block === 19_000_001)).toBe(true);
-    expect(pool.reads("get_tokens_per_week").map((c) => c.calldata)).toEqual([
-      [String(NOV_26)],
-      [String(DEC_03)],
-    ]);
+    expect(pool.reads("get_tokens_per_week").map((c) => c.calldata).sort()).toEqual(
+      [[String(NOV_26)], [String(DEC_03)]].sort(),
+    );
   });
 
   it("joins both halves of a u256", async () => {
@@ -129,15 +147,10 @@ describe("readPoolRewards", () => {
   });
 
   it("asks for no week that starts before the period: a 3m read starting Sep 8 begins at Sep 10", async () => {
-    const pool = fakePool({
-      ...evidence(),
-      lastTokenTime: sec("2026-12-07T10:24:00Z"),
-      timeCursor: sec("2026-12-07T00:00:00Z"),
-    });
+    const pool = fakePool(evidence());
 
     const { weeks } = await read(pool, {
-      startSeconds: sec("2026-09-08T00:00:00Z"),
-      nowMs: ms("2026-12-07T10:30:00Z"),
+      startSeconds: firstWeekStartSeconds(new Date("2026-09-08T00:00:00Z")),
     });
 
     const asked = pool.reads("get_tokens_per_week").map((c) => Number(c.calldata[0]));
@@ -145,6 +158,43 @@ describe("readPoolRewards", () => {
     expect(asked).not.toContain(sec("2026-09-03T00:00:00Z"));
     expect(weeks[0]?.weekStart).toBe(sec("2026-09-10T00:00:00Z"));
     expect(weeks).toHaveLength(13);
+  });
+
+  describe("a period that starts on a Thursday", () => {
+    const SEP_03 = sec("2026-09-03T00:00:00Z");
+
+    it("holds that Thursday's week even when it starts at noon: Sep 3 and its 57,825.3 LORDS", async () => {
+      const pool = fakePool({
+        ...evidence(),
+        tokens: { [SEP_03]: parseEther("57825.3"), ...evidence().tokens },
+        supply: { [SEP_03]: parseEther("17794510.9"), ...evidence().supply },
+      });
+      // 3m before Dec 2 at noon starts Sep 3 at noon.
+      const periodStart = new Date("2026-09-03T12:00:00Z");
+
+      const { weeks } = await read(pool, {
+        startSeconds: firstWeekStartSeconds(periodStart),
+        endSeconds: sec("2026-12-02T12:00:00Z"),
+        nowMs: ms("2026-12-02T12:00:00Z"),
+      });
+
+      expect(weeks.map((w) => poolWeekKey(w.weekStart))).toEqual([
+        "2026-09-03",
+        "2026-09-10",
+        "2026-09-17",
+        "2026-09-24",
+        "2026-10-01",
+        "2026-10-08",
+        "2026-10-15",
+        "2026-10-22",
+        "2026-10-29",
+        "2026-11-05",
+        "2026-11-12",
+        "2026-11-19",
+        "2026-11-26",
+      ]);
+      expect(weeks[0]?.allocationWei).toBe(parseEther("57825.3").toString());
+    });
   });
 
   describe("supply", () => {
@@ -171,7 +221,7 @@ describe("readPoolRewards", () => {
       expect([...cache.values()].every((entry) => entry.veSupplyWei === undefined)).toBe(true);
 
       ledger.timeCursor = sec("2026-12-10T00:20:00Z");
-      const advanced = await read(pool, { ...args, nowMs: ms("2026-12-10T00:31:00Z") + OPEN_WEEK_TTL_MS });
+      const advanced = await read(pool, { ...args, nowMs: ms("2026-12-10T00:31:00Z") });
 
       expect(advanced.weeks[0]).toMatchObject({
         veSupplyWei: parseEther("16600000").toString(),
@@ -214,35 +264,64 @@ describe("readPoolRewards", () => {
       expect(weeks[0]?.allocationFinal).toBe(true);
       expect(weeks[1]?.allocationFinal).toBe(false);
     });
-
-    it("is re-read once a checkpoint makes the week final, even inside the 60 s", async () => {
-      const ledger = { ...evidence(), lastTokenTime: sec("2026-11-28T00:00:00Z") };
-      const pool = fakePool(ledger);
-      await read(pool);
-      pool.calls.length = 0;
-
-      ledger.tokens[NOV_26] = parseEther("2300");
-      ledger.lastTokenTime = sec("2026-12-07T10:24:00Z");
-      const { weeks } = await read(pool, { nowMs: ms("2026-12-07T10:30:10Z") });
-
-      expect(weeks[0]?.allocationWei).toBe(parseEther("2300").toString());
-    });
   });
 
   describe("cache", () => {
-    it("keeps a final week for good and re-reads an open one only after its 60 s", async () => {
+    it("keeps a final allocation and a recorded supply for good, and reads everything else again", async () => {
       const pool = fakePool(evidence());
-      const now = ms("2026-12-07T10:30:00Z");
-      await read(pool, { nowMs: now });
+      await read(pool);
       pool.calls.length = 0;
 
-      await read(pool, { nowMs: now + OPEN_WEEK_TTL_MS - 1 });
-      expect(pool.reads("get_tokens_per_week")).toHaveLength(0);
-      expect(pool.reads("get_ve_supply")).toHaveLength(0);
+      await read(pool, { nowMs: ms("2026-12-07T10:30:05Z") });
 
-      await read(pool, { nowMs: now + OPEN_WEEK_TTL_MS });
+      // Nov 26 is final with its supply recorded: nothing to read. Dec 3 is provisional: its allocation is read at this read's block.
       expect(pool.reads("get_tokens_per_week").map((c) => c.calldata)).toEqual([[String(DEC_03)]]);
-      expect(pool.reads("get_ve_supply")).toHaveLength(0);
+      expect(pool.reads("get_ve_supply").map((c) => c.calldata)).toEqual([]);
+    });
+
+    it("returns the same allocations from a warm read and a cold read at one block, after a checkpoint updates both a newly final week and the current week", async () => {
+      // Before the checkpoint: Nov 26 is still growing (10), and so is Dec 3 (5).
+      const ledger: Ledger = {
+        tokens: { [NOV_26]: parseEther("10"), [DEC_03]: parseEther("5") },
+        supply: { [NOV_26]: parseEther("1000"), [DEC_03]: parseEther("1000") },
+        lastTokenTime: sec("2026-12-02T00:00:00Z"),
+        timeCursor: sec("2026-12-07T00:00:00Z"),
+        blockNumber: 100,
+      };
+      const warmPool = fakePool(ledger);
+      await read(warmPool);
+
+      // The checkpoint at block 101 books more into Nov 26, which turns final, and into Dec 3.
+      ledger.tokens[NOV_26] = parseEther("30");
+      ledger.tokens[DEC_03] = parseEther("20");
+      ledger.lastTokenTime = sec("2026-12-07T10:24:00Z");
+      ledger.blockNumber = 101;
+
+      const warm = await read(warmPool, { nowMs: ms("2026-12-07T10:30:10Z") });
+      const cold = await read(fakePool(ledger), { cache: new Map(), nowMs: ms("2026-12-07T10:30:10Z") });
+
+      expect(warm.blockNumber).toBe(101);
+      expect(warm.weeks.map((w) => w.allocationWei)).toEqual([
+        parseEther("30").toString(),
+        parseEther("20").toString(),
+      ]);
+      expect(warm.weeks).toEqual(cold.weeks);
+    });
+
+    it("does not use a final allocation read at a later block for a read whose block says the week is still growing", async () => {
+      const ledger = evidence();
+      const pool = fakePool(ledger);
+      await read(pool);
+
+      // A read at an earlier block, before the checkpoint that made Nov 26 final.
+      ledger.lastTokenTime = sec("2026-11-28T00:00:00Z");
+      ledger.tokens[NOV_26] = parseEther("1000");
+      const earlier = await read(pool);
+
+      expect(earlier.weeks[0]).toMatchObject({
+        allocationFinal: false,
+        allocationWei: parseEther("1000").toString(),
+      });
     });
   });
 
@@ -265,6 +344,87 @@ describe("readPoolRewards", () => {
       expect(sleep.mock.calls.map(([wait]) => wait)).toEqual([250, 500]);
     });
 
+    it("retries a 429 on the block lookup", async () => {
+      const pool = fakePool(evidence());
+      let failures = 1;
+      const flaky: PoolProvider = {
+        ...pool.provider,
+        getBlockNumber: () =>
+          failures-- > 0
+            ? Promise.reject(new Error("HTTP 429"))
+            : pool.provider.getBlockNumber(),
+      };
+      const sleep = vi.fn((_ms: number) => Promise.resolve());
+
+      const { weeks, blockNumber } = await read(pool, { provider: flaky, sleep });
+
+      expect(blockNumber).toBe(19_128_782);
+      expect(weeks).toHaveLength(2);
+      expect(sleep.mock.calls.map(([wait]) => wait)).toEqual([250]);
+    });
+
+    it("retries a time cursor read that is throttled", async () => {
+      const pool = fakePool(evidence());
+      let failures = 1;
+      const flaky: PoolProvider = {
+        ...pool.provider,
+        callContract: (call, block) =>
+          call.entrypoint === "get_time_cursor" && failures-- > 0
+            ? Promise.reject(new Error("HTTP 503"))
+            : pool.provider.callContract(call, block),
+      };
+
+      const { weeks } = await read(pool, { provider: flaky });
+
+      expect(weeks).toHaveLength(2);
+    });
+
+    it("recovers from a plain-text 503 on a contract read, which a bare provider reports as a JSON parse error", async () => {
+      const ledger = evidence();
+      let first = true;
+      const upstream = ((_url: unknown, init: { body: string }) => {
+        const body = JSON.parse(init.body) as {
+          id: number;
+          method: string;
+          params?: { request?: { entry_point_selector: string; calldata: string[] } };
+        };
+        if (body.method === "starknet_blockNumber") {
+          return Response.json({ jsonrpc: "2.0", id: body.id, result: 500 });
+        }
+        if (body.method === "starknet_call" && first) {
+          first = false;
+          return new Response("Service Unavailable", { status: 503 });
+        }
+        const request = body.params?.request;
+        const calldata = request?.calldata ?? [];
+        const week = calldata[0] === undefined ? 0 : Number(BigInt(calldata[0]));
+        const answers: Record<string, string[]> = {
+          [hash.getSelectorFromName("get_last_token_time")]: [hex(BigInt(ledger.lastTokenTime))],
+          [hash.getSelectorFromName("get_time_cursor")]: [hex(BigInt(ledger.timeCursor))],
+          [hash.getSelectorFromName("get_tokens_per_week")]: u256(ledger.tokens[week] ?? 0n),
+          [hash.getSelectorFromName("get_ve_supply")]: u256(ledger.supply[week] ?? 0n),
+        };
+        const result = answers[request?.entry_point_selector ?? ""] ?? [];
+        return Response.json({ jsonrpc: "2.0", id: body.id, result });
+      }) as unknown as typeof fetch;
+      const provider = createPoolProvider("https://rpc.example.test/key", upstream);
+      const sleep = vi.fn((_ms: number) => Promise.resolve());
+
+      const { blockNumber } = await readPoolRewards({
+        provider,
+        poolAddress: POOL,
+        startSeconds: DEC_03,
+        endSeconds: DEC_03 + 100,
+        nowMs: ms("2026-12-07T10:30:00Z"),
+        cache,
+        sleep,
+      });
+
+      expect(blockNumber).toBe(500);
+      expect(sleep).toHaveBeenCalledTimes(1);
+      expect(sleep).toHaveBeenCalledWith(250);
+    });
+
     it("fails the whole read after the fourth throttled attempt, with no partial series", async () => {
       const pool = fakePool(evidence());
       const attempts = { count: 0 };
@@ -273,7 +433,7 @@ describe("readPoolRewards", () => {
         callContract: (call, block) => {
           if (call.entrypoint === "get_tokens_per_week" && call.calldata[0] === String(DEC_03)) {
             attempts.count++;
-            return Promise.reject(new Error("503 Service Unavailable"));
+            return Promise.reject(new Error("HTTP 503"));
           }
           return pool.provider.callContract(call, block);
         },
@@ -299,14 +459,184 @@ describe("readPoolRewards", () => {
     });
   });
 
-  it("keeps at most six reads in flight, cold, over a year of weeks", async () => {
-    const pool = fakePool(evidence());
+  describe("a malformed reply", () => {
+    const replying = (
+      pool: ReturnType<typeof fakePool>,
+      entrypoint: string,
+      reply: () => string[],
+    ): PoolProvider => {
+      let armed = true;
+      return {
+        ...pool.provider,
+        callContract: (call, block) => {
+          if (armed && call.entrypoint === entrypoint) {
+            armed = false;
+            return Promise.resolve(reply());
+          }
+          return pool.provider.callContract(call, block);
+        },
+      };
+    };
 
-    const { weeks } = await read(pool, {
-      startSeconds: sec("2025-12-11T00:00:00Z"),
+    it("is an error for an empty allocation, is never cached, and the next valid read recovers the true value", async () => {
+      const pool = fakePool(evidence());
+      const bad = replying(pool, "get_tokens_per_week", () => []);
+
+      await expect(read(pool, { provider: bad })).rejects.toThrow("Malformed reply from get_tokens_per_week");
+      expect([...cache.values()].some((entry) => entry.allocationWei === 0n)).toBe(false);
+
+      const { weeks } = await read(pool);
+      expect(weeks[0]?.allocationWei).toBe(parseEther("2186.3").toString());
+      expect(weeks[0]?.allocationFinal).toBe(true);
     });
 
-    expect(weeks).toHaveLength(52);
-    expect(pool.peak()).toBeLessThanOrEqual(6);
+    it("is an error for a u256 with one limb, and for a supply reply that is empty", async () => {
+      const pool = fakePool(evidence());
+
+      await expect(
+        read(pool, { provider: replying(pool, "get_tokens_per_week", () => ["0x5"]) }),
+      ).rejects.toThrow("Malformed reply");
+      await expect(
+        read(pool, { provider: replying(pool, "get_ve_supply", () => []) }),
+      ).rejects.toThrow("Malformed reply from get_ve_supply");
+    });
+
+    it("is an error for a limb that is not a felt below 2^128", async () => {
+      const pool = fakePool(evidence());
+      const huge = hex(2n ** 128n);
+
+      await expect(
+        read(pool, { provider: replying(pool, "get_tokens_per_week", () => [huge, "0x0"]) }),
+      ).rejects.toThrow("Malformed reply");
+      await expect(
+        read(pool, { provider: replying(pool, "get_tokens_per_week", () => ["not a number", "0x0"]) }),
+      ).rejects.toThrow("Malformed reply");
+    });
+
+    it("is an error for a time cursor or checkpoint that is not exactly one felt", async () => {
+      const pool = fakePool(evidence());
+
+      await expect(
+        read(pool, { provider: replying(pool, "get_time_cursor", () => []) }),
+      ).rejects.toThrow("Malformed reply from get_time_cursor");
+      await expect(
+        read(pool, { provider: replying(pool, "get_last_token_time", () => ["0x1", "0x2"]) }),
+      ).rejects.toThrow("Malformed reply from get_last_token_time");
+      expect(cache.size).toBe(0);
+    });
+  });
+
+  describe("the six-call limit", () => {
+    it("holds for one cold read of a year of weeks", async () => {
+      const pool = fakePool(evidence());
+
+      const { weeks } = await read(pool, {
+        startSeconds: sec("2025-12-11T00:00:00Z"),
+      });
+
+      expect(weeks).toHaveLength(52);
+      expect(pool.peak()).toBeLessThanOrEqual(6);
+    });
+
+    it("is shared by overlapping requests, block and cursor reads included", async () => {
+      const pool = fakePool(evidence());
+      const args = { startSeconds: sec("2025-12-11T00:00:00Z"), limiter: undefined };
+
+      // Two holders open cold windows together, each with its own cache, as two processes' worth of work in one.
+      const [a, b] = await Promise.all([
+        read(pool, { ...args, cache: new Map() }),
+        read(pool, { ...args, cache: new Map() }),
+      ]);
+
+      expect(a.weeks).toHaveLength(52);
+      expect(b.weeks).toHaveLength(52);
+      expect(pool.peak()).toBeLessThanOrEqual(6);
+      expect(pool.peak()).toBe(6);
+    });
+  });
+});
+
+describe("createRpcLimiter", () => {
+  it("runs at most its limit at once and runs the rest in order", async () => {
+    const limiter = createRpcLimiter(2);
+    let active = 0;
+    let peak = 0;
+    const order: number[] = [];
+    await Promise.all(
+      [0, 1, 2, 3, 4].map((n) =>
+        limiter.run(async () => {
+          order.push(n);
+          active++;
+          peak = Math.max(peak, active);
+          await tick();
+          active--;
+        }),
+      ),
+    );
+
+    expect(peak).toBe(2);
+    expect(order).toEqual([0, 1, 2, 3, 4]);
+  });
+
+  it("gives its slot back when a call fails", async () => {
+    const limiter = createRpcLimiter(1);
+
+    await expect(limiter.run(() => Promise.reject(new Error("boom")))).rejects.toThrow("boom");
+    await expect(limiter.run(() => Promise.resolve(7))).resolves.toBe(7);
+  });
+});
+
+describe("readPoolRewardsPublic", () => {
+  const throwing = (message: string): PoolProvider => ({
+    getBlockNumber: () => Promise.reject(new Error(message)),
+    callContract: () => Promise.reject(new Error(message)),
+  });
+  const args = (provider: PoolProvider) => ({
+    provider,
+    poolAddress: POOL,
+    startSeconds: DEC_03,
+    endSeconds: DEC_03 + 100,
+    cache: new Map() as PoolWeekCache,
+    sleep: () => Promise.resolve(),
+  });
+
+  it("gives the client one fixed error, never the upstream text or its URL", async () => {
+    const upstream = "fetch to https://starknet-mainnet.g.alchemy.com/starknet/version/rpc/v0_9/SECRETKEY failed: ECONNRESET";
+    const log = vi.fn();
+
+    let error: Error | undefined;
+    try {
+      await readPoolRewardsPublic(args(throwing(upstream)), log);
+    } catch (caught) {
+      error = caught as Error;
+    }
+
+    if (!error) throw new Error("the read did not fail");
+    expect(error).toBeInstanceOf(Error);
+    expect(error.message).toBe(PUBLIC_POOL_ERROR);
+    expect(error.message).not.toContain("alchemy");
+    expect(error.message).not.toContain("SECRETKEY");
+    expect(String(error.stack ?? "")).not.toContain("SECRETKEY");
+  });
+
+  it("logs the cause on the server without any URL", async () => {
+    const upstream = "fetch to https://starknet-mainnet.g.alchemy.com/starknet/version/rpc/v0_9/SECRETKEY failed: ECONNRESET";
+    const log = vi.fn();
+
+    await readPoolRewardsPublic(args(throwing(upstream)), log).catch(() => undefined);
+
+    expect(log).toHaveBeenCalledTimes(1);
+    expect(log).toHaveBeenCalledWith("Pool rewards read failed: Error: fetch to [url] failed: ECONNRESET");
+  });
+
+  it("passes a successful read through unchanged", async () => {
+    const pool = fakePool(evidence());
+
+    const rewards = await readPoolRewardsPublic(
+      { ...args(pool.provider), startSeconds: NOV_26, endSeconds: sec("2026-12-07T10:30:00Z"), nowMs: ms("2026-12-07T10:30:00Z") },
+      vi.fn(),
+    );
+
+    expect(rewards.weeks).toHaveLength(2);
   });
 });

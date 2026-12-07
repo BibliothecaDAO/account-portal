@@ -5,6 +5,7 @@ import {
   allocationTooltip,
   buildCumulative,
   buildMomentum,
+  cumulativeTooltip,
   currentWeek,
   formatShortDate,
   formatWeekRange,
@@ -249,6 +250,35 @@ describe("buildCumulative", () => {
     const points = buildCumulative([week("2026-11-12T00:00:00Z", "100", "10")]);
 
     expect(points.map((p) => p.open)).toEqual([null]);
+  });
+});
+
+describe("the cumulative total and the period caption agree", () => {
+  const weeks = [
+    week("2026-11-12T00:00:00Z", "1.20", "10"),
+    week("2026-11-19T00:00:00Z", "0.15", "10"),
+  ];
+
+  it("read 1.4 in the curve's tooltip and in the caption, for 1.20 and 0.15 LORDS", () => {
+    const curve = buildCumulative(weeks);
+    const point = curve.at(-1);
+    if (!point) throw new Error("no point");
+
+    expect(point.total).toBe(1.35);
+    expect(
+      cumulativeTooltip(point),
+    ).toBe("Nov 19 – Nov 26 · 1.4 LORDS in total");
+    expect(periodAllocationText(weeks, "3m")).toBe("Allocated Nov 12 – Nov 26 (3m): 1.4 LORDS");
+  });
+
+  it("keeps every running total exact: ten weeks of 0.1 LORDS end at 1", () => {
+    const tenths = Array.from({ length: 10 }, (_, i) =>
+      week(new Date((sec("2026-09-10T00:00:00Z") + i * WEEK) * 1000).toISOString(), "0.1", "10"),
+    );
+
+    expect(buildCumulative(tenths).map((p) => p.total)).toEqual([
+      0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1,
+    ]);
   });
 });
 

@@ -27,13 +27,20 @@ function findInCopy(pattern: RegExp): string[] {
   });
 }
 
+/**
+ * A string that is a slug, a key or a path rather than a label: all lowercase, so a label that
+ * only starts lowercase ("veLORDS") is still copy.
+ */
+export const isIdentifierLike = (literal: string) =>
+  /^["'`]@?[a-z][a-z0-9_./-]*["'`]$|^["'`][^\s"'`]*\/[^\s"'`]*["'`]$/.test(literal);
+
 /** Only what a person can read: quoted strings and JSX text, so identifiers keep their names. */
 function findInStrings(pattern: RegExp): string[] {
   const text = /"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`|>[^<>{}\n]+</g;
   return listCopySources(srcDir).flatMap((file) => {
     const copy = readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\/|(?<![:"'`])\/\/.*$/gm, "");
     return (copy.match(text) ?? [])
-      .filter((literal) => !/^["'`]@?[a-z][\w./-]*["'`]$|^["'`][^\s"'`]*\/[^\s"'`]*["'`]$/.test(literal) && pattern.test(literal))
+      .filter((literal) => !isIdentifierLike(literal) && pattern.test(literal))
       .map((literal) => `${relative(srcDir, file)}: ${literal}`);
   });
 }
@@ -61,5 +68,20 @@ describe("visible copy", () => {
 
   it("names the site Realms.World", () => {
     expect(findInStrings(/\bRealms World\b|\bRW \|/)).toEqual([]);
+  });
+});
+
+describe("the copy guard's exclusions", () => {
+  it("skip slugs, keys and paths", () => {
+    for (const literal of ['"velords"', '"@/lib/velords-pool"', "'velords-pool'", '"/velords"', '"./velords-pool.server"']) {
+      expect(isIdentifierLike(literal), literal).toBe(true);
+    }
+  });
+
+  it("do not skip a standalone label that only starts lowercase, so veLORDS and Github fail the guard", () => {
+    for (const literal of ['"veLORDS"', '"veLords"', '"Github"', '"VeLords"']) {
+      expect(isIdentifierLike(literal), literal).toBe(false);
+    }
+    expect(/\b(?:VeLords|veLORDS|Velords)\b/.test('"veLORDS"')).toBe(true);
   });
 });

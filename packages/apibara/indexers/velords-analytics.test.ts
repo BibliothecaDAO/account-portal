@@ -157,6 +157,71 @@ describe("firstWeekStartSeconds", () => {
       new Date("2026-09-30T00:00:00.000Z"),
     );
 
-    expect(weekly.every((row) => row.totalWei === "0")).toBe(true);
+    expect(weekly.map((row) => [row.week, row.totalWei])).toEqual([
+      ["2026-09-10", "0"],
+      ["2026-09-17", "0"],
+      ["2026-09-24", "0"],
+    ]);
+  });
+
+  it("keeps a row from the first week and drops one from the week before it, with the totals", () => {
+    const weekly = aggregateRewardsByWeek(
+      [
+        { sender: "0xabc", amount: "5000000000000000000", timestamp: new Date("2026-09-09T12:00:00.000Z") },
+        { sender: "0xabc", amount: "1000000000000000000", timestamp: new Date("2026-09-10T00:00:00.000Z") },
+      ],
+      new Date("2026-09-08T00:00:00.000Z"),
+      new Date("2026-09-30T00:00:00.000Z"),
+    );
+
+    expect(weekly.map((row) => [row.week, row.totalWei])).toEqual([
+      ["2026-09-10", "1000000000000000000"],
+      ["2026-09-17", "0"],
+      ["2026-09-24", "0"],
+    ]);
+  });
+});
+
+describe("a period that starts at noon on a Thursday", () => {
+  // 3m before Dec 2 at noon: the first day is Thursday Sep 3, and that Thursday's week is the first.
+  const start = new Date("2026-09-03T12:00:00.000Z");
+  const end = new Date("2026-12-02T12:00:00.000Z");
+
+  it("starts at that Thursday, from its midnight", () => {
+    expect(new Date(firstWeekStartSeconds(start) * 1000).toISOString()).toBe(
+      "2026-09-03T00:00:00.000Z",
+    );
+    expect(new Date(firstWeekStartSeconds(new Date("2026-09-03T23:59:59.000Z")) * 1000).toISOString()).toBe(
+      "2026-09-03T00:00:00.000Z",
+    );
+    expect(new Date(firstWeekStartSeconds(new Date("2026-09-04T00:00:00.000Z")) * 1000).toISOString()).toBe(
+      "2026-09-10T00:00:00.000Z",
+    );
+  });
+
+  it("gives the burn series Sep 3 as its first week, and counts a row from that morning", () => {
+    const weekly = aggregateRewardsByWeek(
+      [{ sender: "0xabc", amount: "57825300000000000000000", timestamp: new Date("2026-09-03T06:00:00.000Z") }],
+      start,
+      end,
+    );
+
+    expect(weekly).toHaveLength(13);
+    expect(weekly[0]).toMatchObject({ week: "2026-09-03", totalWei: "57825300000000000000000", txCount: 1 });
+    expect(weekly.at(-1)?.week).toBe("2026-11-26");
+  });
+
+  it("gives the lock series the same first week and counts a lock from that morning", () => {
+    const weekly = aggregateLockActivityByWeek(
+      [{ owner: "0xa", timestamp: new Date("2026-09-03T06:00:00.000Z") }],
+      start,
+      end,
+    );
+
+    expect(weekly).toHaveLength(13);
+    expect(weekly[0]).toEqual({ week: "2026-09-03", updates: 1, uniqueWallets: 1 });
+    expect(weekly.map((w) => w.week)).toEqual(
+      aggregateRewardsByWeek([], start, end).map((w) => w.week),
+    );
   });
 });

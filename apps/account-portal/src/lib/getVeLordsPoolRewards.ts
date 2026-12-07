@@ -2,13 +2,12 @@ import { SUPPORTED_L2_CHAIN_ID } from "@/utils/utils";
 import { starknetRpcUrl } from "@/utils/starknet-rpc";
 import { queryOptions } from "@tanstack/react-query";
 import { createServerFn } from "@tanstack/react-start";
-import { RpcProvider } from "starknet";
 import { z } from "zod";
 
 import { StakingAddresses } from "@realms-world/constants";
 
 import { firstWeekStartSeconds, getPeriodRange } from "./velords-analytics";
-import { readPoolRewards } from "./velords-pool.server";
+import { createPoolProvider, readPoolRewardsPublic } from "./velords-pool.server";
 
 const GetVelordsPoolRewardsInput = z.object({
   period: z.enum(["3m", "6m", "1y"]).optional(),
@@ -21,8 +20,9 @@ export const getVelordsPoolRewards = createServerFn({ method: "GET" })
     const period = ctx.data.period ?? "3m";
     const now = new Date();
     const { start, end } = getPeriodRange(period, now);
-    const rewards = await readPoolRewards({
-      provider: new RpcProvider({ nodeUrl: starknetRpcUrl }),
+    // A failure reaches the browser as one fixed error; the cause is logged here, without the node's URL.
+    const rewards = await readPoolRewardsPublic({
+      provider: createPoolProvider(starknetRpcUrl),
       poolAddress: StakingAddresses.rewardpool[SUPPORTED_L2_CHAIN_ID] as string,
       startSeconds: firstWeekStartSeconds(start),
       endSeconds: Math.floor(end.getTime() / 1000),

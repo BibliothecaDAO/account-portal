@@ -1,3 +1,5 @@
+import { RpcProvider } from "starknet";
+
 import type { PoolRewards, PoolWeek } from "./velords-pool";
 import { POOL_WEEK_SECONDS, poolWeekStarts } from "./velords-pool";
 
@@ -10,56 +12,123 @@ export interface PoolProvider {
   ): Promise<string[]>;
 }
 
-interface CachedWeek {
-  allocationWei: bigint;
-  /** The pool has booked all it will allocate to the week, so the figure cannot change. */
-  allocationFinal: boolean;
-  allocationFetchedAtMs: number;
+/**
+ * Values the pool can no longer change, shared by every read in the process: an allocation once
+ * its week is final, and a week's ve supply once the pool's time cursor has passed the week.
+ * Nothing provisional is kept, so a read never mixes figures from two blocks.
+ */
+interface ImmutableWeek {
+  allocationWei?: bigint;
   veSupplyWei?: bigint;
 }
 
-export type PoolWeekCache = Map<string, CachedWeek>;
+export type PoolWeekCache = Map<string, ImmutableWeek>;
 
 export const sharedPoolWeekCache: PoolWeekCache = new Map();
 
-/** How long a figure that can still change is trusted. */
-export const OPEN_WEEK_TTL_MS = 60_000;
+/** Runs at most `limit` calls at once, queueing the rest in order. */
+export interface RpcLimiter {
+  run<T>(task: () => Promise<T>): Promise<T>;
+}
 
-const MAX_CALLS_IN_FLIGHT = 6;
+export function createRpcLimiter(limit: number): RpcLimiter {
+  let active = 0;
+  const waiting: (() => void)[] = [];
+  const release = () => {
+    active--;
+    waiting.shift()?.();
+  };
+  return {
+    async run<T>(task: () => Promise<T>): Promise<T> {
+      if (active >= limit) {
+        await new Promise<void>((resolve) => waiting.push(resolve));
+      }
+      active++;
+      try {
+        return await task();
+      } finally {
+        release();
+      }
+    },
+  };
+}
+
+export const MAX_CALLS_IN_FLIGHT = 6;
+
+/** One limiter for the whole process, so overlapping requests share the six calls. */
+export const sharedRpcLimiter = createRpcLimiter(MAX_CALLS_IN_FLIGHT);
+
 const MAX_RETRIES = 3;
 const RETRY_BASE_MS = 250;
 
-const u256 = ([low = "0x0", high = "0x0"]: string[]) =>
-  BigInt(low) + (BigInt(high) << 128n);
+/** The error a failed reply from the node is given, so its HTTP status survives the provider's rewrap. */
+const httpStatusMessage = (status: number) => `HTTP ${status}`;
 
-const u64 = ([value = "0x0"]: string[]) => Number(BigInt(value));
-
-/** A throttled or failing node: HTTP 429 and 5xx, as starknet.js and fetch report them. */
-function isTransient(error: unknown): boolean {
-  const status = (error as { status?: number | string } | null)?.status;
-  const text = `${error instanceof Error ? error.message : String(error)} ${
-    typeof status === "number" || typeof status === "string" ? status : ""
-  }`;
-  return /\b429\b|\b5\d\d\b|rate limit|too many requests|timeout|timed out|fetch failed/i.test(
+/** A throttled or failing node: HTTP 429 and 5xx, and the usual network failures. */
+export function isTransient(error: unknown): boolean {
+  const status = (error as { status?: unknown } | null)?.status;
+  if (typeof status === "number") return status === 429 || status >= 500;
+  const text = error instanceof Error ? error.message : String(error);
+  return /\bHTTP (?:429|5\d\d)\b|\b429\b|too many requests|rate limit|timeout|timed out|fetch failed|ECONNRESET|socket hang up/i.test(
     text,
   );
 }
 
 const sleepFor = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
-async function forEachLimited<T>(
-  items: T[],
-  run: (item: T) => Promise<void>,
-): Promise<void> {
-  const queue = [...items];
-  const worker = async () => {
-    for (let item = queue.shift(); item !== undefined; item = queue.shift()) {
-      await run(item);
+/** A reply that is not the shape the entrypoint returns. It is an error, and nothing is cached from it. */
+export class MalformedPoolReply extends Error {
+  constructor(entrypoint: string) {
+    super(`Malformed reply from ${entrypoint}`);
+    this.name = "MalformedPoolReply";
+  }
+}
+
+const UINT128 = 1n << 128n;
+
+/** A u256 is two felts, low then high, each below 2^128. */
+function u256(reply: string[], entrypoint: string): bigint {
+  if (reply.length !== 2) throw new MalformedPoolReply(entrypoint);
+  try {
+    const low = BigInt(reply[0] ?? "");
+    const high = BigInt(reply[1] ?? "");
+    if (low < 0n || high < 0n || low >= UINT128 || high >= UINT128) {
+      throw new MalformedPoolReply(entrypoint);
     }
-  };
-  await Promise.all(
-    Array.from({ length: Math.min(MAX_CALLS_IN_FLIGHT, items.length) }, worker),
-  );
+    return low + (high << 128n);
+  } catch {
+    throw new MalformedPoolReply(entrypoint);
+  }
+}
+
+/** A u64 is exactly one felt. */
+function u64(reply: string[], entrypoint: string): number {
+  if (reply.length !== 1) throw new MalformedPoolReply(entrypoint);
+  try {
+    const value = BigInt(reply[0] ?? "");
+    if (value < 0n || value >= 1n << 64n) throw new MalformedPoolReply(entrypoint);
+    return Number(value);
+  } catch {
+    throw new MalformedPoolReply(entrypoint);
+  }
+}
+
+/**
+ * A starknet.js provider whose failed replies keep their HTTP status. Without it, a plain-text 503
+ * from a gateway reaches the caller as a JSON parse error and looks permanent.
+ */
+export function createPoolProvider(
+  nodeUrl: string,
+  baseFetch: typeof fetch = fetch,
+): PoolProvider {
+  return new RpcProvider({
+    nodeUrl,
+    baseFetch: async (input, init) => {
+      const response = await baseFetch(input, init);
+      if (!response.ok) throw new Error(httpStatusMessage(response.status));
+      return response;
+    },
+  });
 }
 
 /**
@@ -68,7 +137,10 @@ async function forEachLimited<T>(
  *
  * - A week's allocation is final when `weekEnd <= get_last_token_time`.
  * - A week's supply is read only once `weekStart < get_time_cursor`.
- * - Final allocations and recorded supplies are kept for the life of the process; the rest for 60 s.
+ * - Only final allocations and recorded supplies are shared between reads. Every other value is
+ *   read at this read's block, so one read never mixes blocks.
+ * - Every node call, the block lookup included, goes through one shared limiter and the same
+ *   bounded retry with backoff.
  * - If any read fails the whole read fails: there are no partial bars.
  */
 export async function readPoolRewards({
@@ -78,6 +150,7 @@ export async function readPoolRewards({
   endSeconds,
   nowMs = Date.now(),
   cache = sharedPoolWeekCache,
+  limiter = sharedRpcLimiter,
   sleep = sleepFor,
 }: {
   provider: PoolProvider;
@@ -86,17 +159,14 @@ export async function readPoolRewards({
   endSeconds: number;
   nowMs?: number;
   cache?: PoolWeekCache;
+  limiter?: RpcLimiter;
   sleep?: (ms: number) => Promise<void>;
 }): Promise<PoolRewards> {
-  const blockNumber = await provider.getBlockNumber();
-
-  const call = async (entrypoint: string, calldata: string[]) => {
+  /** One node call: a slot while it runs, none while it waits to retry. */
+  const withRetry = async <T>(task: () => Promise<T>): Promise<T> => {
     for (let attempt = 0; ; attempt++) {
       try {
-        return await provider.callContract(
-          { contractAddress: poolAddress, entrypoint, calldata },
-          blockNumber,
-        );
+        return await limiter.run(task);
       } catch (error) {
         if (attempt >= MAX_RETRIES || !isTransient(error)) throw error;
         await sleep(RETRY_BASE_MS * 2 ** attempt);
@@ -104,57 +174,92 @@ export async function readPoolRewards({
     }
   };
 
+  const blockNumber = await withRetry(() => provider.getBlockNumber());
+
+  const call = (entrypoint: string, calldata: string[]) =>
+    withRetry(() =>
+      provider.callContract(
+        { contractAddress: poolAddress, entrypoint, calldata },
+        blockNumber,
+      ),
+    );
+
   const [lastTokenTime, timeCursor] = await Promise.all([
-    call("get_last_token_time", []).then(u64),
-    call("get_time_cursor", []).then(u64),
+    call("get_last_token_time", []).then((r) => u64(r, "get_last_token_time")),
+    call("get_time_cursor", []).then((r) => u64(r, "get_time_cursor")),
   ]);
 
   const starts = poolWeekStarts(startSeconds, endSeconds);
   const keyOf = (start: number) => `${poolAddress}:${start}`;
-  const entries = new Map<number, CachedWeek>();
 
-  await forEachLimited(starts, async (start) => {
-    const key = keyOf(start);
-    let entry = cache.get(key);
-    const allocationFinal = start + POOL_WEEK_SECONDS <= lastTokenTime;
-    // A figure read before the week turned final may be missing what the checkpoint booked.
-    const fresh =
-      entry !== undefined &&
-      (entry.allocationFinal ||
-        (!allocationFinal &&
-          nowMs - entry.allocationFetchedAtMs < OPEN_WEEK_TTL_MS));
-    if (!entry || !fresh) {
-      const allocationWei = u256(await call("get_tokens_per_week", [String(start)]));
-      entry = {
-        allocationWei,
+  const weeks: PoolWeek[] = await Promise.all(
+    starts.map(async (start) => {
+      const key = keyOf(start);
+      const allocationFinal = start + POOL_WEEK_SECONDS <= lastTokenTime;
+      const supplyReady = start < timeCursor;
+      const kept = cache.get(key);
+
+      // A kept value is used only where this read's block agrees it can no longer change.
+      let allocationWei = allocationFinal ? kept?.allocationWei : undefined;
+      let veSupplyWei = supplyReady ? kept?.veSupplyWei : undefined;
+
+      const [allocation, supply] = await Promise.all([
+        allocationWei === undefined
+          ? call("get_tokens_per_week", [String(start)]).then((r) =>
+              u256(r, "get_tokens_per_week"),
+            )
+          : allocationWei,
+        supplyReady && veSupplyWei === undefined
+          ? call("get_ve_supply", [String(start)]).then((r) =>
+              u256(r, "get_ve_supply"),
+            )
+          : veSupplyWei,
+      ]);
+      allocationWei = allocation;
+      veSupplyWei = supply;
+
+      if (allocationFinal || supplyReady) {
+        cache.set(key, {
+          allocationWei: allocationFinal ? allocationWei : kept?.allocationWei,
+          veSupplyWei: supplyReady ? veSupplyWei : kept?.veSupplyWei,
+        });
+      }
+
+      return {
+        weekStart: start,
+        weekEnd: start + POOL_WEEK_SECONDS,
+        allocationWei: allocationWei.toString(),
         allocationFinal,
-        allocationFetchedAtMs: nowMs,
-        veSupplyWei: entry?.veSupplyWei,
+        veSupplyWei: veSupplyWei === undefined ? null : veSupplyWei.toString(),
       };
-      cache.set(key, entry);
-    }
-    if (start < timeCursor && entry.veSupplyWei === undefined) {
-      const veSupplyWei = u256(await call("get_ve_supply", [String(start)]));
-      entry = { ...entry, veSupplyWei };
-      cache.set(key, entry);
-    }
-    entries.set(start, entry);
-  });
-
-  const weeks: PoolWeek[] = starts.map((start) => {
-    const entry = entries.get(start);
-    if (!entry) throw new Error(`Pool week ${start} was not read`);
-    // A week is final by the checkpoint as read now, even if the cached figure predates it.
-    const allocationFinal = start + POOL_WEEK_SECONDS <= lastTokenTime;
-    const supplyReady = start < timeCursor && entry.veSupplyWei !== undefined;
-    return {
-      weekStart: start,
-      weekEnd: start + POOL_WEEK_SECONDS,
-      allocationWei: entry.allocationWei.toString(),
-      allocationFinal,
-      veSupplyWei: supplyReady ? (entry.veSupplyWei ?? 0n).toString() : null,
-    };
-  });
+    }),
+  );
 
   return { weeks, blockNumber, asOf: Math.floor(nowMs / 1000) };
+}
+
+/** The only error text the browser receives from a failed pool read. */
+export const PUBLIC_POOL_ERROR = "Pool rewards could not be read.";
+
+/** Removes anything URL-shaped, since a provider's message can carry the node's address and key. */
+export function redactUrls(text: string): string {
+  return text.replace(/\bhttps?:\/\/\S+/gi, "[url]");
+}
+
+/**
+ * `readPoolRewards`, but a failure reaches the caller as one fixed error. The cause is logged on the
+ * server with any URL removed.
+ */
+export async function readPoolRewardsPublic(
+  args: Parameters<typeof readPoolRewards>[0],
+  log: (message: string) => void = (message) => console.error(message),
+): Promise<PoolRewards> {
+  try {
+    return await readPoolRewards(args);
+  } catch (error) {
+    const name = error instanceof Error ? error.name : "Error";
+    const message = error instanceof Error ? error.message : String(error);
+    log(`Pool rewards read failed: ${name}: ${redactUrls(message)}`);
+    throw new Error(PUBLIC_POOL_ERROR);
+  }
 }

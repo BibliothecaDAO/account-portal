@@ -378,6 +378,11 @@ export function splitSolidOpen(
   });
 }
 
+/** The tooltip line for a point of the cumulative curve. */
+export function cumulativeTooltip(point: { range: string; total: number }): string {
+  return `${point.range} · ${formatLords(point.total)} LORDS in total`;
+}
+
 export interface CumulativePoint {
   weekStart: number;
   range: string;
@@ -390,13 +395,14 @@ export interface CumulativePoint {
 
 /** The running total of LORDS allocated. Every week that can still grow is marked, not only the last. */
 export function buildCumulative(weeks: PoolWeek[]): CumulativePoint[] {
-  let running = 0;
+  // The running total is kept in wei, so each point is the exact sum converted once for display.
+  let running = 0n;
   const points = weeks.map((w) => {
-    running += Number(formatUnits(BigInt(w.allocationWei), 18));
+    running += BigInt(w.allocationWei);
     return {
       weekStart: w.weekStart,
       range: weekRange(w),
-      total: running,
+      total: Number(formatUnits(running, 18)),
       allocationFinal: w.allocationFinal,
     };
   });

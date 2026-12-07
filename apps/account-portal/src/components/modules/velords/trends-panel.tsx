@@ -13,6 +13,7 @@ import type { PoolRewards } from "@/lib/velords-pool";
 import {
   buildCumulative,
   buildMomentum,
+  cumulativeTooltip,
   formatLords,
   periodAllocationText,
 } from "@/lib/velords-pool";
@@ -516,7 +517,7 @@ export function VelordsTrendsPanel({
                 return (
                   <div className="border-border/50 bg-background grid max-w-64 gap-1 rounded-lg border px-2.5 py-1.5 text-xs shadow-xl">
                     <p className="font-medium">
-                      {point.range} · {formatLords(point.total)} LORDS in total
+                      {cumulativeTooltip(point)}
                     </p>
                     {point.allocationFinal ? null : (
                       <p className="text-muted-foreground">

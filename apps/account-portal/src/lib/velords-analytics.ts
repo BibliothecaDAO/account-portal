@@ -75,12 +75,17 @@ export function weekKeyUtc(date: Date): string {
   return weekKeyOf(weekStartSeconds(date.getTime() / 1000));
 }
 
+const DAY_SECONDS = 86_400;
+
 /**
- * A week belongs to a period when it starts on or after the period's first day, so a week that
- * began before it is never drawn or counted.
+ * A week belongs to a period when it starts on or after the period's first day, meaning the date:
+ * the start is taken as 00:00 UTC of its day before the first Thursday is chosen, so a period that
+ * starts at noon on a Thursday still holds that Thursday's week.
  */
 export function firstWeekStartSeconds(start: Date): number {
-  return Math.ceil(start.getTime() / 1000 / WEEK_SECONDS) * WEEK_SECONDS;
+  const dayStart =
+    Math.floor(start.getTime() / 1000 / DAY_SECONDS) * DAY_SECONDS;
+  return Math.ceil(dayStart / WEEK_SECONDS) * WEEK_SECONDS;
 }
 
 function periodWeekKeys(start: Date, end: Date): string[] {
@@ -138,7 +143,8 @@ export function aggregateRewardsByWeek(
 
   for (const row of rows) {
     const timestamp = toDate(row.timestamp);
-    if (timestamp < start || timestamp > end) continue;
+    // A row before the first week has no bucket, so it is dropped below.
+    if (timestamp > end) continue;
 
     const bucket = weekly.get(weekKeyUtc(timestamp));
     if (!bucket) continue;
@@ -203,7 +209,8 @@ export function aggregateLockActivityByWeek(
 
   for (const row of rows) {
     const timestamp = toDate(row.timestamp);
-    if (timestamp < start || timestamp > end) continue;
+    // A row before the first week has no bucket, so it is dropped below.
+    if (timestamp > end) continue;
     const bucket = weekly.get(weekKeyUtc(timestamp));
     if (!bucket) continue;
     bucket.updates += 1;

@@ -9,6 +9,14 @@ const SOURCE_LABELS: Record<string, string> = {
     "Crypts",
 };
 
+/**
+ * The form a sender is stored in: lowercase, `0x` and 64 hex digits. A valid address in any other
+ * spelling (no leading zero, mixed case) is brought to it; anything else is only lowercased.
+ */
+export function normalizeSourceFilter(source: string): string {
+  return formatAddress(source.trim()).toLowerCase();
+}
+
 export function getVelordsSourceLabel(sender: string): string {
   const normalizedSender = formatAddress(sender);
   const velordsAddress = formatAddress(

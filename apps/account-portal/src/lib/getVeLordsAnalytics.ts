@@ -7,6 +7,7 @@ import {
   getPeriodRange,
 } from "@/lib/velords-analytics";
 import type { VelordsPeriod } from "@/lib/velords-analytics";
+import { normalizeSourceFilter } from "@/lib/velords-sources";
 import { and, eq, gte, lte } from "@realms-world/db";
 import { db } from "@realms-world/db/client";
 import {
@@ -43,7 +44,9 @@ export const getVelordsRewardsSeries = createServerFn({ method: "GET" })
       lte(velords_rewards_received.timestamp, end),
     ];
 
-    const normalizedSource = ctx.data.source?.toLowerCase();
+    const normalizedSource = ctx.data.source
+      ? normalizeSourceFilter(ctx.data.source)
+      : undefined;
     if (normalizedSource) {
       whereFilters.push(
         eq(velords_rewards_received.sender, normalizedSource),
