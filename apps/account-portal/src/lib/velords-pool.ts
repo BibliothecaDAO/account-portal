@@ -161,6 +161,9 @@ export function trailingApy(weeks: PoolWeek[]): TrailingApy {
   return { status: "value", percent: percentOf(allocation * 52n, supply) };
 }
 
+/** Under a "—" that is there because the period holds fewer than four final weeks. */
+export const NEEDS_FOUR_WEEKS = "Needs 4 final weeks.";
+
 /** The line under the APY tile when it has no figure for a reason a holder can act on. */
 export function trailingApyHint(
   weeks: PoolWeek[],
@@ -172,6 +175,7 @@ export function trailingApyHint(
   if (apy.status === "supply-not-recorded") {
     return `Supply not recorded yet for ${apy.range}.`;
   }
+  if (apy.status === "unknown") return NEEDS_FOUR_WEEKS;
   const range = fourFinalWeeksRange(weeks);
   return apy.status === "value" && range ? `Same 4 weeks, ${range}` : undefined;
 }
@@ -184,6 +188,8 @@ const twoDecimals = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 })
 export interface PoolTiles {
   finalWeek?: { lords: string; hint: string };
   fourWeeks?: { lords: string; hint: string };
+  /** Under the Last 4 Weeks "—" when fewer than four weeks are final. */
+  fourWeeksHint?: string;
   /** The allocation booked so far for the week that holds the read's moment. It can still grow. */
   currentWeek?: { lords: string; hint: string };
   apy?: { percent: string };
@@ -219,6 +225,7 @@ export function poolTiles(weeks: PoolWeek[], asOfSeconds: number): PoolTiles {
             hint: fourRange,
           }
         : undefined,
+    fourWeeksHint: fourWei === undefined ? NEEDS_FOUR_WEEKS : undefined,
     currentWeek: current
       ? {
           lords: oneDecimal.format(Number(formatUnits(BigInt(current.allocationWei), 18))),

@@ -68,7 +68,7 @@ export function VelordsSourceBreakdown({
   return (
     <SectionCard
       title="Burn-routed rewards by source"
-      description="Only LORDS that arrived through the pool's burn are listed. LORDS sent straight to the pool have no recorded source, so these totals can be smaller than the chart."
+      description="Only $LORDS that arrived through the pool's burn are listed. $LORDS sent straight to the pool have no recorded source, so these totals can be smaller than the chart."
     >
       {filterLabel && !isError ? (
         <div className="mb-3">
@@ -87,7 +87,7 @@ export function VelordsSourceBreakdown({
         </div>
       ) : data.length === 0 ? (
         <p className="text-muted-foreground py-6 text-center text-sm">
-          No burn-routed LORDS in this period.
+          No burn-routed $LORDS in this period.
         </p>
       ) : (
         <Table>

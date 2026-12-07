@@ -233,6 +233,16 @@ describe("veLords tiles", () => {
     expect(html).toContain(">1,662.7<");
     expect(dashes(html)).toBe(2);
     expect(html).not.toContain("Nov 5 – Dec 3");
+    // Both "—" tiles say why, once each.
+    expect(html.split("Needs 4 final weeks.").length - 1).toBe(2);
+  });
+
+  it("do not say 'Needs 4 final weeks.' when the pool read failed, or when four weeks are final", async () => {
+    mocks.pool = failed;
+    expect(metrics(await renderPage())).not.toContain("Needs 4 final weeks.");
+
+    mocks.pool = pool(evidenceRewards);
+    expect(metrics(await renderPage())).not.toContain("Needs 4 final weeks.");
   });
 
   it("explain a '—' APY: a week that paid into no supply", async () => {
@@ -422,7 +432,7 @@ describe("Trends", () => {
     const html = await renderPage();
 
     expect(html).toContain("Allocated Sep 10 – Dec 10 (3m): 23,592 LORDS + 1,662.7 LORDS still growing");
-    expect(html.split("No burn-routed LORDS in this period.").length - 1).toBe(2);
+    expect(html.split("No burn-routed $LORDS in this period.").length - 1).toBe(2);
     expect(html).toContain(`Filtered to ${BURNER}. The chart and tiles show all pool rewards.`);
     expect(html).toContain(">Clear filter<");
     expect(html).toContain("4-week average (final weeks)");

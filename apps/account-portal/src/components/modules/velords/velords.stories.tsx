@@ -170,7 +170,7 @@ function Stats({
         compact
         label="Rewards · Last 4 Weeks (LORDS)"
         value={pool(tiles.fourWeeks?.lords)}
-        hint={readFailed || loading ? undefined : tiles.fourWeeks?.hint}
+        hint={readFailed || loading ? undefined : (tiles.fourWeeks?.hint ?? tiles.fourWeeksHint)}
       />
       <MetricCard
         compact

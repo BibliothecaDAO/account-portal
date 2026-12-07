@@ -42,7 +42,6 @@ describe("dates", () => {
 describe("tiles on the evidence weeks", () => {
   it("take the latest final week, not the one still growing", () => {
     expect(latestFinalWeek(evidence)?.allocationWei).toBe(wei("2186.3").toString());
-    expect(trailingApyHint(evidence, { status: "unknown" })).toBeUndefined();
     expect(poolTiles(evidence, asOf).finalWeek).toEqual({ lords: "2,186.3", hint: "Nov 26 – Dec 3" });
     expect(poolTiles(evidence, asOf).fourWeeks).toEqual({ lords: "3,361.1", hint: "Nov 5 – Dec 3" });
   });
@@ -93,7 +92,13 @@ describe("fewer than four final weeks", () => {
     expect(fourFinalWeeksWei(short)).toBeUndefined();
     expect(fourFinalWeeksRange(short, " to ")).toBeUndefined();
     expect(trailingApy(short)).toEqual({ status: "unknown" });
-    expect(trailingApyHint(short, trailingApy(short))).toBeUndefined();
+    expect(trailingApyHint(short, trailingApy(short))).toBe("Needs 4 final weeks.");
+    expect(poolTiles(short, asOf).fourWeeksHint).toBe("Needs 4 final weeks.");
+  });
+
+  it("gives no 'needs' hint once four weeks are final", () => {
+    expect(poolTiles(evidence, asOf).fourWeeksHint).toBeUndefined();
+    expect(poolTiles(evidence, asOf).apyHint).toBe("Same 4 weeks, Nov 5 – Dec 3");
   });
 });
 

@@ -253,7 +253,7 @@ function RouteComponent() {
           compact
           label="Rewards · Last 4 Weeks (LORDS)"
           value={rewards4Weeks ?? <MetricValueSkeleton />}
-          hint={tiles?.fourWeeks?.hint}
+          hint={tiles?.fourWeeks?.hint ?? tiles?.fourWeeksHint}
         />
         <MetricCard
           compact

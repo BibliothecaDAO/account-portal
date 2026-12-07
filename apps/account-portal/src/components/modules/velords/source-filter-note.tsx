@@ -14,7 +14,7 @@ export function SourceFilterNote({
       <Button
         variant="link"
         size="sm"
-        className="h-auto p-0 align-baseline"
+        className="h-auto min-h-6 px-1 py-0.5 align-baseline"
         onClick={onClear}
       >
         Clear filter

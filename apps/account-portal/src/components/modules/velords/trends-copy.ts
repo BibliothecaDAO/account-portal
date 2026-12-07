@@ -8,4 +8,4 @@ export const LOCK_ERROR_COPY =
 /** Shown only when all three inputs fail. */
 export const TRENDS_ERROR_COPY =
   "Trends could not be loaded. Reload the page to try again.";
-export const NO_BURN_COPY = "No burn-routed LORDS in this period.";
+export const NO_BURN_COPY = "No burn-routed $LORDS in this period.";

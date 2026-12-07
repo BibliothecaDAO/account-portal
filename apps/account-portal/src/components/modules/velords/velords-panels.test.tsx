@@ -6,6 +6,7 @@ import type { ClaimRead } from "@/lib/claim-read";
 import { VelordsRewardsView } from "./claim-rewards";
 import { VelordsLockActivity } from "./lock-activity";
 import { VelordsSourceBreakdown } from "./source-breakdown";
+import { VelordsPosition } from "./velords-position";
 import { StakeLordsView } from "./stake-lords";
 
 vi.mock("./stake-dialog", () => ({ StakeDialog: () => null }));
@@ -158,9 +159,9 @@ describe("burn-routed breakdown", () => {
 
     expect(html).toContain("Burn-routed rewards by source");
     expect(html).toContain(
-      "Only LORDS that arrived through the pool&#x27;s burn are listed. LORDS sent straight to the pool have no recorded source, so these totals can be smaller than the chart.",
+      "Only $LORDS that arrived through the pool&#x27;s burn are listed. $LORDS sent straight to the pool have no recorded source, so these totals can be smaller than the chart.",
     );
-    expect(html).toContain("No burn-routed LORDS in this period.");
+    expect(html).toContain("No burn-routed $LORDS in this period.");
   });
 
   it("shows its own error under its title, never the empty state", () => {
@@ -168,7 +169,7 @@ describe("burn-routed breakdown", () => {
 
     expect(html).toContain("Burn-routed rewards by source");
     expect(html).toContain("Sources could not be loaded. Reload the page to try again.");
-    expect(html).not.toContain("No burn-routed LORDS");
+    expect(html).not.toContain("No burn-routed $LORDS");
   });
 
   it("says it is filtered, and offers to clear it", () => {
@@ -178,6 +179,7 @@ describe("burn-routed breakdown", () => {
       "Filtered to Game + Marketplace Fees. The chart and tiles show all pool rewards.",
     );
     expect(html).toContain(">Clear filter<");
+    expect(html).toMatch(/<button[^>]*class="[^"]*\bh-auto min-h-6 px-1 py-0\.5\b[^"]*"[^>]*>Clear filter</);
   });
 });
 
@@ -196,5 +198,21 @@ describe("lock activity", () => {
     );
 
     expect(html).toContain(">Nov 26<");
+  });
+});
+
+describe("position rows", () => {
+  const html = renderToStaticMarkup(
+    <VelordsPosition
+      balance="84,120"
+      rewards={{ value: "~11.03 LORDS", range: "Nov 26 – Dec 3" }}
+    />,
+  );
+
+  it("lets the label shrink and wrap, and keeps the holder's figure whole", () => {
+    expect(html).toMatch(/<dt class="realm-label min-w-0">Last final week at your share</);
+    expect(html).toMatch(/<dd class="shrink-0 text-right"/);
+    expect(html).toMatch(/<div class="realm-stat text-sm font-semibold">~11\.03 LORDS</);
+    expect(html).not.toContain("truncate");
   });
 });

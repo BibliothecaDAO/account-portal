@@ -24,9 +24,9 @@ function Row({
 }) {
   return (
     <div className="flex items-start justify-between gap-4 py-2.5 first:pt-0 last:pb-0">
-      <dt className="realm-label">{label}</dt>
-      <dd className="min-w-0 text-right" title={title}>
-        <div className="realm-stat truncate text-sm font-semibold">
+      <dt className="realm-label min-w-0">{label}</dt>
+      <dd className="shrink-0 text-right" title={title}>
+        <div className="realm-stat text-sm font-semibold">
           {children ?? <span className="text-muted-foreground">—</span>}
         </div>
         {detail ? (
