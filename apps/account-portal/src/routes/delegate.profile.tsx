@@ -83,7 +83,7 @@ function RouteComponent() {
           <SectionCard
             className="@3xl:col-span-2"
             title="Profile"
-            description="Your statement, interests and socials are shown on the delegate list."
+            description="Your statement, interests, and socials are shown on the delegate list."
           >
             <DelegateProfileForm
               delegate={

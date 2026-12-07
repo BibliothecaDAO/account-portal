@@ -40,7 +40,7 @@ export const InPageShell: Story = {
       <PageHeader {...args} />
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <MetricCard label="Total locked" value="12.4M" />
-        <MetricCard label="Your veLORDS" value="124,500" />
+        <MetricCard label="Your veLords" value="124,500" />
         <MetricCard label="APY" value="18.4%" valueClassName="text-trade-up" />
         <MetricCard label="Next unlock" value="182d" />
       </div>

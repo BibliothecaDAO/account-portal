@@ -84,7 +84,7 @@ export function UnlockDialog({
       toast({
         description: (
           <div className="flex items-center gap-2">
-            <Check /> Lords Withdrawal successful {hash.transaction_hash}
+            <Check /> $LORDS withdrawal successful {hash.transaction_hash}
           </div>
         ),
       });
@@ -113,14 +113,14 @@ export function UnlockDialog({
         <DialogContent className="max-h-[90dvh] overflow-y-auto">
           <DialogTitle className="flex items-center gap-3 text-xl font-bold">
             <Unlock className="h-6 w-6" />
-            {isLockExpired ? "Withdraw Lords" : "Early Withdrawal"}
+            {isLockExpired ? "Withdraw LORDS" : "Early Withdrawal"}
           </DialogTitle>
           <div>
             <Label>Current Lock</Label>
             <div className="my-4 flex flex-col gap-3 sm:flex-row sm:gap-4">
               <Card className="flex-1">
                 <CardHeader className="p-3">
-                  <CardTitle className="text-sm">Locked Lords</CardTitle>
+                  <CardTitle className="text-sm">Locked LORDS</CardTitle>
                 </CardHeader>
                 <CardContent>
                   {ownerLordsLock?.amount ? (
@@ -150,13 +150,13 @@ export function UnlockDialog({
           <div className="mb-4 flex flex-col gap-4">
             {isLockExpired ? (
               <p className="">
-                Your lock has expired. You can withdraw your Lords without
+                Your lock has expired. You can withdraw your $LORDS without
                 penalty.
               </p>
             ) : (
               <p className="">
                 Pay a penalty determined by lock duration to withdraw your
-                locked Lords early
+                locked $LORDS early.
               </p>
             )}
             <div className="flex">
@@ -206,7 +206,7 @@ export function UnlockDialog({
               className="w-full"
               disabled={isWithdrawing}
             >
-              {isWithdrawing ? "Withdrawing..." : "Withdraw Lords"}
+              {isWithdrawing ? "Withdrawing..." : "Withdraw LORDS"}
             </Button>
           </DialogFooter>
         </DialogContent>

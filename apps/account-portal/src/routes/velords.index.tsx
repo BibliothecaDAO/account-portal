@@ -90,7 +90,7 @@ export const Route = createFileRoute("/velords/")({
   head: () => ({
     meta: [
       ...seo({
-        title: "RW | veLords Dashboard",
+        title: "Realms.World | veLords Dashboard",
         description:
           "Track veLords rewards, lock activity, and your staking position.",
       }),
@@ -213,8 +213,8 @@ function RouteComponent() {
   return (
     <PageContainer>
       <PageHeader
-        title="veLORDS"
-        description="Stake LORDS for voting power and a share of weekly protocol rewards."
+        title="veLords"
+        description="Stake $LORDS for voting power and a share of weekly protocol rewards."
         actions={
           <>
             <Button variant="outline" size="sm" onClick={handleCopyLink}>

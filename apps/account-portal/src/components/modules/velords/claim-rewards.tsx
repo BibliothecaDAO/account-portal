@@ -41,7 +41,7 @@ export function VelordsRewardsView({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>veLORDS rewards</CardTitle>
+        <CardTitle>veLords rewards</CardTitle>
       </CardHeader>
       <CardContent>
         <div className="flex flex-col gap-4">
@@ -73,7 +73,7 @@ export function VelordsRewardsView({
           </Collapsible>
           {claimable.status === "failed" ? (
             <p className="text-muted-foreground text-sm">
-              Your claimable LORDS could not be read. Reload the page to try again.
+              Your claimable $LORDS could not be read. Reload the page to try again.
             </p>
           ) : (
             <Button
@@ -88,7 +88,7 @@ export function VelordsRewardsView({
       </CardContent>
       <CardFooter className="text-muted-foreground flex-col gap-2 text-xs">
         <div className="flex items-center gap-2">
-          veLORDS rewards are distributed at weekly epochs
+          veLords rewards are distributed at weekly epochs
         </div>
       </CardFooter>
     </Card>

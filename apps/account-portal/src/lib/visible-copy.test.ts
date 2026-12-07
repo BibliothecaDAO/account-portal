@@ -27,6 +27,17 @@ function findInCopy(pattern: RegExp): string[] {
   });
 }
 
+/** Only what a person can read: quoted strings and JSX text, so identifiers keep their names. */
+function findInStrings(pattern: RegExp): string[] {
+  const text = /"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`|>[^<>{}\n]+</g;
+  return listCopySources(srcDir).flatMap((file) => {
+    const copy = readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\/|(?<![:"'`])\/\/.*$/gm, "");
+    return (copy.match(text) ?? [])
+      .filter((literal) => !/^["'`]@?[\w./-]+["'`]$/.test(literal) && pattern.test(literal))
+      .map((literal) => `${relative(srcDir, file)}: ${literal}`);
+  });
+}
+
 describe("visible copy", () => {
   it("uses American spelling", () => {
     expect(findInCopy(british)).toEqual([]);
@@ -34,5 +45,17 @@ describe("visible copy", () => {
 
   it("capitalizes Realm", () => {
     expect(findInCopy(lowercaseRealm)).toEqual([]);
+  });
+
+  it("writes veLords, not VeLords or veLORDS", () => {
+    expect(findInStrings(/\b(?:VeLords|veLORDS|Velords)\b/)).toEqual([]);
+  });
+
+  it("calls X by its name", () => {
+    expect(findInStrings(/\bTwitter\b/)).toEqual([]);
+  });
+
+  it("names the site Realms.World", () => {
+    expect(findInStrings(/\bRealms World\b|\bRW \|/)).toEqual([]);
   });
 });

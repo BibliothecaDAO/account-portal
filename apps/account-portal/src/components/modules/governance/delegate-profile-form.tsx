@@ -147,9 +147,9 @@ export function DelegateProfileForm({
             name="twitter"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Twitter</FormLabel>
+                <FormLabel>X</FormLabel>
                 <FormControl>
-                  <Input placeholder="Your Twitter handle" {...field} />
+                  <Input placeholder="Your X handle" {...field} />
                 </FormControl>
                 <FormMessage />
               </FormItem>

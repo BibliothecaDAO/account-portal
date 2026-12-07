@@ -91,7 +91,7 @@ export function RealmsClaimsView({
               connectAction
             ) : claimable.status === "failed" ? (
               <p className="text-muted-foreground text-sm">
-                Your claimable LORDS could not be read. Reload the page to try again.
+                Your claimable $LORDS could not be read. Reload the page to try again.
               </p>
             ) : (
               <Button
@@ -118,7 +118,7 @@ export function RealmsClaimsView({
           description="Weekly Realms emissions are no longer distributed."
         >
           <p className="text-muted-foreground text-sm">
-            The Realms DAO voted to end weekly LORDS rewards in{" "}
+            The Realms DAO voted to end weekly $LORDS rewards in{" "}
             <a
               href={BIP_80_URL}
               target="_blank"
@@ -127,7 +127,7 @@ export function RealmsClaimsView({
             >
               BIP-80
             </a>
-            . LORDS are now directed to game rewards for Eternum seasons. Any
+            . $LORDS are now directed to game rewards for Eternum seasons. Any
             balance accrued before then can still be claimed.
           </p>
         </SectionCard>

@@ -5,7 +5,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 export function VelordsStats({ children }: { children: ReactNode }) {
   return (
     <section
-      aria-label="veLORDS metrics"
+      aria-label="veLords metrics"
       className="grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-3"
     >
       {children}

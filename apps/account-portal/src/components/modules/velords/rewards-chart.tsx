@@ -108,7 +108,7 @@ export function VeLordsRewardsChart({
           </div>
         ) : !paidAnything ? (
           <div className="text-muted-foreground p-6 text-sm">
-            The reward pool paid no LORDS in this period.
+            The reward pool paid no $LORDS in this period.
           </div>
         ) : (
           <BarChart
@@ -148,7 +148,7 @@ export function VeLordsRewardsChart({
                         Week of {point?.week}
                         {point?.inProgress ? (
                           <span className="text-muted-foreground block max-w-52 font-normal">
-                            In progress. The pool books LORDS when someone claims, burns, or checkpoints.
+                            In progress. The pool books $LORDS when someone claims, burns, or checkpoints.
                           </span>
                         ) : null}
                       </>

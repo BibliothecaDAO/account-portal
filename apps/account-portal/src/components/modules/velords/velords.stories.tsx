@@ -473,7 +473,7 @@ export const FullPage: Story = {
   render: () => (
     <PageContainer>
       <PageHeader
-        title="veLORDS"
+        title="veLords"
         description="Stake LORDS for voting power and a share of weekly protocol rewards."
         actions={
           <>

@@ -18,7 +18,7 @@ export function VelordsPosition({
   estimatedWeeklyRewards,
 }: VelordsPositionProps) {
   const rows: { label: string; value: ReactNode }[] = [
-    { label: "veLORDS balance", value: balance },
+    { label: "veLords balance", value: balance },
     { label: "Supply share", value: sharePercent },
     { label: "Locked LORDS", value: locked },
     { label: "Unlocks", value: unlockDate },

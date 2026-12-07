@@ -135,7 +135,7 @@ describe("VelordsRewardsView", () => {
   it("says a failed read could not be read, and offers no claim", () => {
     const html = render({ status: "failed" }, true);
     expect(amount(html)).toBe("—");
-    expect(html).toContain("Your claimable LORDS could not be read. Reload the page to try again.");
+    expect(html).toContain("Your claimable $LORDS could not be read. Reload the page to try again.");
     expect(claimButton(html)).toBeUndefined();
   });
 

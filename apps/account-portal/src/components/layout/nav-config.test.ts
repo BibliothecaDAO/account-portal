@@ -39,7 +39,7 @@ describe("navGroups", () => {
     expect(navGroups[0]?.items.map((item) => item.title)).toEqual([
       "Dashboard",
       "Realms",
-      "veLORDS",
+      "veLords",
       "Delegates",
       "Proposals",
     ]);

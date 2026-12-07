@@ -16,7 +16,7 @@ export function getVelordsSourceLabel(sender: string): string {
   );
 
   if (normalizedSender === velordsAddress) {
-    return "VeLords Exit Fees";
+    return "veLords Exit Fees";
   }
 
   return SOURCE_LABELS[normalizedSender] ?? sender;

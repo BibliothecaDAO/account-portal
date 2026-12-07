@@ -56,7 +56,7 @@ function metrics() {
   const Page = (Route as unknown as { options: { component: React.FC } }).options
     .component;
   const html = renderToStaticMarkup(<Page />);
-  const start = html.indexOf('aria-label="veLORDS metrics"');
+  const start = html.indexOf('aria-label="veLords metrics"');
   return html.slice(start, html.indexOf("</section>", start));
 }
 

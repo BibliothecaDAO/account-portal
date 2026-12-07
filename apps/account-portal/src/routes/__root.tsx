@@ -55,8 +55,8 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
         content: "width=device-width, initial-scale=1",
       },
       ...seo({
-        title: "RW | Account Portal",
-        description: `Interact with your Realms and Lords on the various ecosystem projects. `,
+        title: "Realms.World | Account Portal",
+        description: "Interact with your Realms and $LORDS across the ecosystem.",
       }),
     ],
     links: [

@@ -49,7 +49,7 @@ const proposals = {
   ),
   passed: proposal(
     41,
-    "RIP-41: Adopt veLORDS reward schedule",
+    "RIP-41: Adopt veLords reward schedule",
     -6,
     [2400, 300, 120],
   ),
