@@ -1,8 +1,10 @@
+export const SHARE_IMAGE = "/brand/share.png";
+
 export const seo = ({
   title,
   description,
   keywords,
-  image,
+  image = SHARE_IMAGE,
 }: {
   title: string;
   description?: string;
@@ -20,13 +22,9 @@ export const seo = ({
     { name: "og:type", content: "website" },
     { name: "og:title", content: title },
     { name: "og:description", content: description },
-    ...(image
-      ? [
-          { name: "twitter:image", content: image },
-          { name: "twitter:card", content: "summary_large_image" },
-          { name: "og:image", content: image },
-        ]
-      : []),
+    { name: "twitter:image", content: image },
+    { name: "twitter:card", content: "summary_large_image" },
+    { name: "og:image", content: image },
   ];
 
   return tags;

@@ -99,7 +99,6 @@ export const Route = createFileRoute("/velords/")({
         title: "RW | veLords Dashboard",
         description:
           "Track veLords rewards, lock activity, and your staking position.",
-        image: "/icon.svg",
       }),
     ],
   }),

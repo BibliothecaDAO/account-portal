@@ -83,11 +83,6 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
         href: "/favicon.ico",
         sizes: "32x32",
       },
-      {
-        rel: "icon",
-        type: "image/svg+xml",
-        href: "/icon.svg",
-      },
       { rel: "manifest", href: "/manifest.webmanifest" },
     ],
   }),
