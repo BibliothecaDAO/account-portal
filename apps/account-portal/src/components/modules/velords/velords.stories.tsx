@@ -474,7 +474,7 @@ export const FullPage: Story = {
     <PageContainer>
       <PageHeader
         title="veLords"
-        description="Stake LORDS for voting power and a share of weekly protocol rewards."
+        description="Stake $LORDS for voting power and a share of weekly protocol rewards."
         actions={
           <>
             <Button variant="outline" size="sm">
