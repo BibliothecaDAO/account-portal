@@ -11,24 +11,9 @@ import {
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { SectionCard } from "@/components/ui/section-card";
-import { getVelordsSourceLabel } from "@/lib/velords-sources";
-import { Bar, BarChart, CartesianGrid, Line, XAxis, YAxis } from "recharts";
-import { formatUnits } from "viem";
-
-const sourceColors = {
-  "0x045c587318c9ebcf2fbe21febf288ee2e3597a21cd48676005a5770a50d433c5":
-    "var(--chart-1)",
-  "0x047230028629128ac5bfbb384d32f925e70e329b624fc5d82e9c60f5746795cd":
-    "var(--chart-2)",
-} as const;
-
-const fallbackSourceColors = [
-  "var(--chart-1)",
-  "var(--chart-2)",
-  "var(--chart-3)",
-  "var(--chart-4)",
-  "var(--chart-5)",
-];
+import { toChartPoints } from "@/lib/velords-pool";
+import type { PoolWeek } from "@/lib/velords-pool";
+import { Bar, BarChart, CartesianGrid, Cell, Line, XAxis, YAxis } from "recharts";
 
 const compactFormatter = new Intl.NumberFormat("en-US", {
   notation: "compact",
@@ -40,8 +25,8 @@ function compactNumber(value: number) {
 }
 
 const chartConfig = {
-  total_amount: {
-    label: "Lords",
+  lords: {
+    label: "LORDS paid",
     color: "var(--chart-1)",
     icon: LordsIcon,
   },
@@ -52,20 +37,13 @@ const chartConfig = {
 } satisfies ChartConfig;
 
 export function VeLordsRewardsChart({
-  data,
-  totalSupplyRaw,
+  weeks,
   selectedPeriod,
   onTimePeriodChange,
   isLoading = false,
   errorMessage,
 }: {
-  data?: {
-    sender: string;
-    amount: string;
-    transaction_hash: string;
-    timestamp: Date;
-  }[];
-  totalSupplyRaw?: bigint;
+  weeks?: PoolWeek[];
   selectedPeriod?: "3m" | "6m" | "1y";
   onTimePeriodChange?: (period: "3m" | "6m" | "1y") => void;
   isLoading?: boolean;
@@ -82,125 +60,13 @@ export function VeLordsRewardsChart({
     onTimePeriodChange?.(period);
   };
 
-  const parsedData = useMemo(() => {
-    if (!data || data.length === 0) return [];
-    const totalSupply = totalSupplyRaw
-      ? Number(formatUnits(totalSupplyRaw, 18))
-      : undefined;
-
-    // Find the date range
-    const timestamps = data
-      .map((item) =>
-        typeof item.timestamp === "number"
-          ? item.timestamp
-          : new Date(item.timestamp).getTime() / 1000,
-      )
-      .filter((timestamp): timestamp is number => Number.isFinite(timestamp));
-    if (timestamps.length === 0) return [];
-    const minTimestamp = Math.min(...timestamps);
-    const maxTimestamp = Math.max(...timestamps);
-
-    interface WeeklyRewardRow {
-      week: string;
-      amounts: Record<string, number>;
-      total_amount: number;
-      apy: number;
-    }
-
-    // Generate all weeks in the range
-    const allWeeks: Partial<Record<string, WeeklyRewardRow>> = {};
-
-    // Pre-populate all weeks with zero values
-    for (
-      let timestamp = minTimestamp;
-      timestamp <= maxTimestamp;
-      timestamp += 604800
-    ) {
-      const weekStart = Math.floor(timestamp / 604800) * 604800;
-      const week = new Date(weekStart * 1000).toISOString().split("T")[0];
-      allWeeks[week] = {
-        week,
-        amounts: {},
-        total_amount: 0,
-        apy: 0,
-      };
-    }
-
-    // Fill in the actual data
-    data.forEach((item) => {
-      const timestamp =
-        typeof item.timestamp === "number"
-          ? item.timestamp
-          : new Date(item.timestamp).getTime() / 1000;
-      if (!Number.isFinite(timestamp)) return;
-
-      const weekStart = Math.floor(timestamp / 604800) * 604800;
-      const week = new Date(weekStart * 1000).toISOString().split("T")[0];
-      allWeeks[week] ??= {
-        week,
-        amounts: {},
-        total_amount: 0,
-        apy: 0,
-      };
-
-      const formattedAmount = Number(formatUnits(BigInt(item.amount), 18));
-      const senderLabel = getVelordsSourceLabel(item.sender);
-
-      const weekData = allWeeks[week];
-      weekData.amounts[senderLabel] =
-        (weekData.amounts[senderLabel] || 0) + formattedAmount;
-      weekData.total_amount += formattedAmount;
-      weekData.apy =
-        totalSupply && totalSupply > 0
-          ? ((weekData.total_amount * 52) / totalSupply) * 100
-          : 0;
-    });
-
-    return Object.values(allWeeks)
-      .filter((row): row is WeeklyRewardRow => row !== undefined)
-      .sort((a, b) => a.week.localeCompare(b.week));
-  }, [data, totalSupplyRaw]);
-
-  const allSenderLabels = useMemo(
-    () =>
-      Array.from(
-        new Set(data?.map((item) => getVelordsSourceLabel(item.sender)) ?? []),
-      ),
-    [data],
-  );
-
-  // Build dynamic chart config using labels
-  const dynamicChartConfig: Record<
-    string,
-    { label: string; color: string; icon?: typeof LordsIcon }
-  > &
-    typeof chartConfig = {
-    ...chartConfig,
-    ...Object.fromEntries(
-      allSenderLabels.map((label, index) => [
-        `amounts.${label}`,
-        {
-          label,
-          color: (() => {
-            const senderAddress = data?.find(
-              (item) => getVelordsSourceLabel(item.sender) === label,
-            )?.sender;
-            const knownColor = senderAddress
-              ? sourceColors[senderAddress as keyof typeof sourceColors]
-              : undefined;
-            return (
-              knownColor ??
-              fallbackSourceColors[index % fallbackSourceColors.length]
-            );
-          })(),
-        },
-      ]),
-    ),
-  };
+  const points = useMemo(() => toChartPoints(weeks ?? []), [weeks]);
+  const paidAnything = points.some((point) => point.lords > 0);
 
   return (
     <SectionCard
       title="LORDS rewards per week"
+      description="What the reward pool pays veLords holders each week, and the APY that implies."
       contentClassName="px-2 pb-4 sm:px-4"
       action={
         <RadioGroup
@@ -231,7 +97,7 @@ export function VeLordsRewardsChart({
       }
     >
       <ChartContainer
-        config={dynamicChartConfig}
+        config={chartConfig}
         className="!aspect-auto h-80 w-full sm:h-96"
       >
         {errorMessage ? (
@@ -240,13 +106,13 @@ export function VeLordsRewardsChart({
           <div className="text-muted-foreground p-6 text-sm">
             Loading chart data...
           </div>
-        ) : parsedData.length === 0 ? (
+        ) : !paidAnything ? (
           <div className="text-muted-foreground p-6 text-sm">
-            No rewards data is available for this period.
+            The reward pool paid no LORDS in this period.
           </div>
         ) : (
           <BarChart
-            data={parsedData}
+            data={points}
             margin={{ top: 8, right: 0, left: 0, bottom: 0 }}
           >
             <CartesianGrid strokeDasharray="3 3" />
@@ -273,7 +139,21 @@ export function VeLordsRewardsChart({
             <ChartTooltip
               content={
                 <ChartTooltipContent
-                  labelFormatter={(v) => `Week of ${String(v)}`}
+                  labelFormatter={(_, payload) => {
+                    const point = payload[0]?.payload as
+                      | { week: string; inProgress: boolean }
+                      | undefined;
+                    return (
+                      <>
+                        Week of {point?.week}
+                        {point?.inProgress ? (
+                          <span className="text-muted-foreground block max-w-52 font-normal">
+                            In progress. The pool books LORDS when someone claims, burns, or checkpoints.
+                          </span>
+                        ) : null}
+                      </>
+                    );
+                  }}
                 />
               }
             />
@@ -283,22 +163,21 @@ export function VeLordsRewardsChart({
               }
             />
 
-            {/* Stacked bars for each source (using labels) */}
-            {allSenderLabels.map((label, index) => (
-              <Bar
-                key={label}
-                dataKey={`amounts.${label}`}
-                stackId="rewards"
-                yAxisId="amount"
-                fill={dynamicChartConfig[`amounts.${label}`].color}
-                stroke={dynamicChartConfig[`amounts.${label}`].color}
-                radius={
-                  index === allSenderLabels.length - 1
-                    ? [4, 4, 0, 0]
-                    : [0, 0, 0, 0]
-                }
-              />
-            ))}
+            <Bar
+              dataKey="lords"
+              yAxisId="amount"
+              fill="var(--color-lords)"
+              radius={[4, 4, 0, 0]}
+            >
+              {points.map((point) => (
+                <Cell
+                  key={point.week}
+                  fillOpacity={point.inProgress ? 0.45 : 1}
+                  stroke="var(--color-lords)"
+                  strokeDasharray={point.inProgress ? "4 3" : undefined}
+                />
+              ))}
+            </Bar>
 
             <Line
               dataKey="apy"

@@ -140,14 +140,14 @@ export function buildVelordsSummary({
   period,
   tvl,
   lordsLocked,
-  rewards30d,
+  rewards4Weeks,
   apyPercent,
   date,
 }: {
   period: string;
   tvl?: string;
   lordsLocked?: string;
-  rewards30d?: string;
+  rewards4Weeks?: string;
   apyPercent?: string;
   date: string;
 }): string {
@@ -157,7 +157,7 @@ export function buildVelordsSummary({
     `veLords Dashboard (${period})`,
     `TVL: ${tvl ?? UNKNOWN_VALUE}`,
     `Locked: ${withUnit(lordsLocked, " LORDS")}`,
-    `30d Rewards: ${withUnit(rewards30d, " LORDS")}`,
+    `Rewards (4 weeks): ${withUnit(rewards4Weeks, " LORDS")}`,
     `APY: ${withUnit(apyPercent, "%")}`,
     `Updated: ${date}`,
   ].join(" | ");

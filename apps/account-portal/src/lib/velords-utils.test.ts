@@ -129,19 +129,19 @@ describe("buildVelordsSummary", () => {
         period: "3m",
         tvl: "$642,118",
         lordsLocked: "21,400,000",
-        rewards30d: "201,884",
+        rewards4Weeks: "3,361",
         apyPercent: "18.42",
         date,
       }),
     ).toBe(
-      "veLords Dashboard (3m) | TVL: $642,118 | Locked: 21,400,000 LORDS | 30d Rewards: 201,884 LORDS | APY: 18.42% | Updated: 2026-11-02",
+      "veLords Dashboard (3m) | TVL: $642,118 | Locked: 21,400,000 LORDS | Rewards (4 weeks): 3,361 LORDS | APY: 18.42% | Updated: 2026-11-02",
     );
   });
 
   it("states no false number for what it does not know", () => {
     const summary = buildVelordsSummary({ period: "3m", date });
     expect(summary).toBe(
-      "veLords Dashboard (3m) | TVL: — | Locked: — | 30d Rewards: — | APY: — | Updated: 2026-11-02",
+      "veLords Dashboard (3m) | TVL: — | Locked: — | Rewards (4 weeks): — | APY: — | Updated: 2026-11-02",
     );
     expect(summary).not.toContain("$0");
   });

@@ -59,7 +59,7 @@ export function VelordsSourceBreakdown({
   return (
     <SectionCard
       title="Reward sources"
-      description="Where this period's LORDS rewards came from."
+      description="LORDS sent through the pool's burn function this period."
     >
       {isLoading ? (
         <div className="space-y-2">

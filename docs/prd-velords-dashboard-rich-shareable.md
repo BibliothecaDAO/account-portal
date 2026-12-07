@@ -112,8 +112,8 @@ The current implementation has these core product gaps:
   - total veLORDS supply,
   - total LORDS locked,
   - TVL (USD),
-  - 7d rewards,
-  - 30d rewards,
+  - last week's rewards,
+  - 4 weeks of rewards,
   - trailing APY.
 - `FR-RA-2`: Dashboard must show weekly rewards trend for periods `3m`, `6m`, `1y`.
 - `FR-RA-3`: Dashboard must show reward source composition (chart + table with amount/share/tx count).
@@ -167,7 +167,7 @@ The current implementation has these core product gaps:
 - Provide clear empty/error states.
 
 ### 10.3 Share Summary Template
-`veLords Dashboard ({period}) | TVL: ${tvl} | Locked: {locked} LORDS | 30d Rewards: {rewards30d} LORDS | APY: {apy}% | Updated: {date}`
+`veLords Dashboard ({period}) | TVL: ${tvl} | Locked: {locked} LORDS | Rewards (4 weeks): {rewards4Weeks} LORDS | APY: {apy}% | Updated: {date}`
 
 ## 11. Metric Definitions (Source of Truth)
 
@@ -180,18 +180,30 @@ All formula implementations must be shared between KPI and chart usage paths.
 - `tvlUsd`:
   - `totalLordsLocked * lordsUsdPrice`.
 
-- `weeklyRewards[week]`:
-  - sum of `velords_rewards_received.amount` for timestamps in `[weekStart, weekEnd)`.
+- `poolWeek`:
+  - the reward pool's own week, starting Thursday 00:00 UTC: `floor(t / 604800) * 604800`.
+  - a week is in progress until its end passes; the pool only books LORDS into it when someone claims, burns, or checkpoints, so it can lag.
 
-- `rewards7d`:
-  - sum of rewards in last 7 * 24h from `asOf`.
+- `weeklyRewards[poolWeek]`:
+  - the pool's `get_tokens_per_week(poolWeek)`, the LORDS it distributes to holders for that week, whether they arrived through `burn` or as a plain transfer.
+  - not `velords_rewards_received`, which holds only what the pool's `burn` function emitted.
 
-- `rewards30d`:
-  - sum of rewards in last 30 * 24h from `asOf`.
+- `weeklyVeSupply[poolWeek]`:
+  - the pool's `get_ve_supply(poolWeek)`.
+
+- `weeklyApy[poolWeek]`:
+  - `weeklyRewards * 52 / weeklyVeSupply * 100`.
+  - if the supply is `0`, APY is `0`.
+
+- `rewardsLastWeek`:
+  - `weeklyRewards` of the latest complete pool week.
+
+- `rewards4Weeks`:
+  - sum of `weeklyRewards` over the last four complete pool weeks.
 
 - `trailingApy` (resolved decision):
-  - `((sumRewardsLast4Weeks / 4) * 52) / avgVeSupplyLast4Weeks * 100`.
-  - if denominator is `0`, APY is `0`.
+  - `((sumRewardsLast4Weeks / 4) * 52) / avgVeSupplyLast4Weeks * 100`, over the last four complete pool weeks, with `avgVeSupplyLast4Weeks` from `weeklyVeSupply`.
+  - if the denominator is `0`, APY is unknown.
 
 - `userSharePercent`:
   - `userVeBalance / totalVeSupply * 100`.
@@ -216,15 +228,15 @@ All formula implementations must be shared between KPI and chart usage paths.
 - Invalid values normalize to defaults.
 
 ### 12.2 Proposed Server Functions
-- `getVelordsOverview(input)`:
-  - returns KPI snapshot and latest week values.
+- `getVelordsPoolRewards(input)`:
+  - returns the reward pool's weekly payout and ve supply for the selected period; the chart and every reward figure derive from it.
 - `getVelordsRewardsSeries(input)`:
-  - returns weekly totals + source split for selected period.
+  - returns weekly totals + source split for the sources view and Trends, from `velords_rewards_received` (burns only).
 - `getVelordsLockActivity(input)`:
   - returns weekly lock updates + unique owners.
 
 ### 12.3 Query Keys (Draft)
-- `["velordsOverview", { period }]`
+- `["velordsPoolRewards", { period }]`
 - `["velordsRewardsSeries", { period, source? }]`
 - `["velordsLockActivity", { period }]`
 

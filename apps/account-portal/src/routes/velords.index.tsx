@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo } from "react";
+import { lazy, Suspense } from "react";
 import { PageContainer } from "@/components/layout/page-container";
 import { PageHeader } from "@/components/layout/page-header";
 import { VelordsLockActivity } from "@/components/modules/velords/lock-activity";
@@ -16,11 +16,15 @@ import { useToast } from "@/hooks/use-toast";
 import { useVelordsData } from "@/hooks/use-velords-data";
 import {
   getVelordsLockActivityQueryOptions,
-  getVelordsOverviewQueryOptions,
   getVelordsRewardsSeriesQueryOptions,
 } from "@/lib/getVeLordsAnalytics";
-import { getVelordsBurnsQueryOptions } from "@/lib/getVeLordsBurns";
-import { calculateTrailingApyPercent } from "@/lib/velords-analytics";
+import { getVelordsPoolRewardsQueryOptions } from "@/lib/getVeLordsPoolRewards";
+import {
+  estimatedWeeklyRewards,
+  fourWeekRewardsWei,
+  lastWeekRewardsWei,
+  trailingApyPercent,
+} from "@/lib/velords-pool";
 import {
   buildVelordsSummary,
   formatTvlDisplay,
@@ -63,23 +67,13 @@ function parsePeriod(period: unknown): VelordsPeriod {
   return period === "6m" || period === "1y" ? period : "3m";
 }
 
-function periodToStartDate(period: VelordsPeriod): Date {
-  const now = Date.now();
-  const periods: Record<VelordsPeriod, number> = {
-    "3m": 3 * 30 * 24 * 60 * 60 * 1000,
-    "6m": 6 * 30 * 24 * 60 * 60 * 1000,
-    "1y": 12 * 30 * 24 * 60 * 60 * 1000,
-  };
-  return new Date(now - periods[period]);
-}
-
 function formatWeiAmount(
-  value?: string,
+  value?: bigint,
   maximumFractionDigits = 0,
 ): string | undefined {
-  if (!value) return undefined;
+  if (value === undefined) return undefined;
   return formatNumber(
-    Number(formatUnits(BigInt(value), 18)),
+    Number(formatUnits(value, 18)),
     maximumFractionDigits,
   );
 }
@@ -111,22 +105,9 @@ function RouteComponent() {
   const search = Route.useSearch();
   const selectedPeriod = search.period;
   const selectedView = search.view;
-  const startTimestamp = useMemo(
-    () => periodToStartDate(selectedPeriod),
-    [selectedPeriod],
-  );
 
-  const veLordsBurnsQuery = useQuery(
-    getVelordsBurnsQueryOptions({
-      startTimestamp,
-      sender: search.source,
-    }),
-  );
-  const overviewQuery = useQuery(
-    getVelordsOverviewQueryOptions({
-      period: selectedPeriod,
-      source: search.source,
-    }),
+  const poolQuery = useQuery(
+    getVelordsPoolRewardsQueryOptions({ period: selectedPeriod }),
   );
   const rewardsSeriesQuery = useQuery(
     getVelordsRewardsSeriesQueryOptions({
@@ -145,7 +126,6 @@ function RouteComponent() {
 
   const {
     totalSupply,
-    totalSupplyRaw,
     lordsLocked,
     tvl,
     isTVLLoading,
@@ -157,38 +137,23 @@ function RouteComponent() {
   } = velordsData;
   const sourceAddressUrl = (sender: string) => explorer.contract(sender);
 
-  const trailingApyPercent = useMemo(() => {
-    const weekly = rewardsSeriesQuery.data?.weekly;
-    if (!weekly || totalSupplyRaw === undefined) return undefined;
-    const trailingWeeks = weekly.slice(-4).map((row) => row.totalWei);
-    return formatNumber(
-      calculateTrailingApyPercent(trailingWeeks, totalSupplyRaw),
-      2,
-    );
-  }, [rewardsSeriesQuery.data?.weekly, totalSupplyRaw]);
+  const poolWeeks = poolQuery.data?.weeks;
+  const apyPercent = poolWeeks ? trailingApyPercent(poolWeeks) : undefined;
+  const estimatedRewards = poolWeeks
+    ? estimatedWeeklyRewards(poolWeeks, userSharePercent)
+    : undefined;
 
-  const estimatedWeeklyRewards = useMemo(() => {
-    const latestWeek = rewardsSeriesQuery.data?.weekly.at(-1);
-    if (!latestWeek || !userSharePercent) return undefined;
-    const latestWeekRewards = Number(
-      formatUnits(BigInt(latestWeek.totalWei), 18),
-    );
-    return (latestWeekRewards * Number(userSharePercent)) / 100;
-  }, [rewardsSeriesQuery.data?.weekly, userSharePercent]);
-
-  const rewards7d = knownOrUnknown(
-    formatWeiAmount(overviewQuery.data?.rewards7dWei),
-    overviewQuery.isLoading,
+  const rewardsLastWeek = knownOrUnknown(
+    poolWeeks ? formatWeiAmount(lastWeekRewardsWei(poolWeeks)) : undefined,
+    poolQuery.isLoading,
   );
-  const rewards30d = knownOrUnknown(
-    formatWeiAmount(overviewQuery.data?.rewards30dWei),
-    overviewQuery.isLoading,
+  const rewards4Weeks = knownOrUnknown(
+    poolWeeks ? formatWeiAmount(fourWeekRewardsWei(poolWeeks)) : undefined,
+    poolQuery.isLoading,
   );
   const apyDisplay = knownOrUnknown(
-    trailingApyPercent,
-    !isTotalSupplyError &&
-      !rewardsSeriesQuery.isError &&
-      (rewardsSeriesQuery.isLoading || totalSupplyRaw === undefined),
+    apyPercent === undefined ? undefined : formatNumber(apyPercent, 2),
+    poolQuery.isLoading,
   );
   const tvlDisplay = formatTvlDisplay(tvl, isTVLLoading);
 
@@ -228,7 +193,7 @@ function RouteComponent() {
       period: selectedPeriod,
       tvl: tvlDisplay,
       lordsLocked,
-      rewards30d,
+      rewards4Weeks,
       apyPercent: apyDisplay,
       date: new Date().toISOString().slice(0, 10),
     });
@@ -278,13 +243,13 @@ function RouteComponent() {
         <MetricCard compact label="TVL" value={tvlDisplay ?? <MetricValueSkeleton />} />
         <MetricCard
           compact
-          label="Rewards · 7d (LORDS)"
-          value={rewards7d ?? <MetricValueSkeleton />}
+          label="Rewards · last week (LORDS)"
+          value={rewardsLastWeek ?? <MetricValueSkeleton />}
         />
         <MetricCard
           compact
-          label="Rewards · 30d (LORDS)"
-          value={rewards30d ?? <MetricValueSkeleton />}
+          label="Rewards · 4 weeks (LORDS)"
+          value={rewards4Weeks ?? <MetricValueSkeleton />}
         />
         <MetricCard
           compact
@@ -307,13 +272,12 @@ function RouteComponent() {
           <Suspense fallback={<Skeleton className="h-96 w-full rounded-xl" />}>
             <VeLordsRewardsChart
               selectedPeriod={selectedPeriod}
-              totalSupplyRaw={totalSupplyRaw}
-              data={veLordsBurnsQuery.data ?? []}
+              weeks={poolWeeks}
               onTimePeriodChange={handleTimePeriodChange}
-              isLoading={veLordsBurnsQuery.isLoading}
+              isLoading={poolQuery.isLoading}
               errorMessage={
-                veLordsBurnsQuery.error instanceof Error
-                  ? veLordsBurnsQuery.error.message
+                poolQuery.error instanceof Error
+                  ? poolQuery.error.message
                   : undefined
               }
             />
@@ -369,8 +333,8 @@ function RouteComponent() {
                 : undefined
             }
             estimatedWeeklyRewards={
-              estimatedWeeklyRewards !== undefined
-                ? `~${formatNumber(estimatedWeeklyRewards, 2)} LORDS`
+              estimatedRewards !== undefined
+                ? `~${formatNumber(estimatedRewards, 2)} LORDS`
                 : undefined
             }
           />

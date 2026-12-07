@@ -5,7 +5,6 @@ import {
   aggregateRewardsBySource,
   aggregateRewardsByWeek,
   getPeriodRange,
-  sumRewardsInLastNDays,
 } from "../../../apps/account-portal/src/lib/velords-analytics";
 
 describe("getPeriodRange", () => {
@@ -77,27 +76,6 @@ describe("aggregateRewardsBySource", () => {
     expect(breakdown[0]?.totalWei).toBe("6000000000000000000");
     expect(breakdown[0]?.sharePercent).toBe("60.00");
     expect(breakdown[1]?.sharePercent).toBe("40.00");
-  });
-});
-
-describe("sumRewardsInLastNDays", () => {
-  it("sums rows from trailing window", () => {
-    const now = new Date("2026-02-12T00:00:00.000Z");
-    const rows = [
-      {
-        sender: "0xabc",
-        amount: "2000000000000000000",
-        timestamp: new Date("2026-02-10T00:00:00.000Z"),
-      },
-      {
-        sender: "0xdef",
-        amount: "3000000000000000000",
-        timestamp: new Date("2026-01-01T00:00:00.000Z"),
-      },
-    ];
-
-    expect(sumRewardsInLastNDays(rows, 7, now)).toBe("2000000000000000000");
-    expect(sumRewardsInLastNDays(rows, 60, now)).toBe("5000000000000000000");
   });
 });
 

@@ -1,5 +1,3 @@
-import { formatUnits } from "viem";
-
 export type VelordsPeriod = "3m" | "6m" | "1y";
 
 export interface RewardRow {
@@ -183,20 +181,6 @@ export function aggregateRewardsBySource(rows: RewardRow[]): SourceBreakdownRow[
     });
 }
 
-export function sumRewardsInLastNDays(
-  rows: RewardRow[],
-  days: number,
-  now: Date = new Date(),
-): string {
-  const threshold = now.getTime() - days * DAY_IN_MS;
-  const total = rows.reduce((acc, row) => {
-    const timestamp = toDate(row.timestamp).getTime();
-    if (timestamp < threshold || timestamp > now.getTime()) return acc;
-    return acc + toBigIntAmount(row.amount);
-  }, 0n);
-  return total.toString();
-}
-
 export function aggregateLockActivityByWeek(
   rows: LockRow[],
   start: Date,
@@ -239,22 +223,4 @@ export function aggregateLockActivityByWeek(
       uniqueWallets: value.owners.size,
     }))
     .sort((a, b) => a.week.localeCompare(b.week));
-}
-
-export function calculateTrailingApyPercent(
-  weeklyTotalsWei: string[],
-  veSupplyRaw?: bigint,
-): number {
-  if (!veSupplyRaw || veSupplyRaw <= 0n) return 0;
-  if (weeklyTotalsWei.length === 0) return 0;
-
-  const sumRewards = weeklyTotalsWei.reduce(
-    (acc, amountWei) => acc + BigInt(amountWei),
-    0n,
-  );
-  const avgWeeklyRewards = Number(formatUnits(sumRewards, 18)) / weeklyTotalsWei.length;
-  const totalSupply = Number(formatUnits(veSupplyRaw, 18));
-  if (!Number.isFinite(totalSupply) || totalSupply <= 0) return 0;
-
-  return (avgWeeklyRewards * 52 * 100) / totalSupply;
 }

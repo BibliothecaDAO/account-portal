@@ -65,14 +65,27 @@ const sources = [
 const addressUrl = (address: string) =>
   `https://voyager.online/contract/${address}`;
 
-const rewardBurns = [12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1].flatMap((weeksAgo) =>
-  [GAME_FEES, CRYPTS].map((sender, i) => ({
-    sender,
-    amount: e18(40_000 - weeksAgo * 1_500 - i * 22_000),
-    transaction_hash: `0x${weeksAgo}${i}`,
-    timestamp: new Date(Date.UTC(2026, 9, 26) - weeksAgo * 7 * 86_400_000),
-  })),
-);
+/** Thirteen pool weeks ending on the one in progress, with weeks the pool paid nothing in. */
+const poolWeeks = [
+  ["2026-09-10", 0],
+  ["2026-09-17", 0],
+  ["2026-09-24", 0],
+  ["2026-10-01", 12_042.3],
+  ["2026-10-08", 8_188.6],
+  ["2026-10-15", 0],
+  ["2026-10-22", 0],
+  ["2026-10-29", 0],
+  ["2026-11-05", 650],
+  ["2026-11-12", 524.8],
+  ["2026-11-19", 0],
+  ["2026-11-26", 2_186.3],
+  ["2026-12-03", 1_662.7],
+].map(([week, lords], i, all) => ({
+  week: week as string,
+  tokensWei: parseEther(String(lords)).toString(),
+  veSupplyWei: parseEther(String(17_400_000 - i * 60_000)).toString(),
+  inProgress: i === all.length - 1,
+}));
 
 const locks = [
   { week: "2026-08-24", updates: 41, uniqueWallets: 33 },
@@ -110,12 +123,12 @@ function Stats({
       <MetricCard compact label="Voting power" value={read("13,600,000")} />
       <MetricCard compact label="LORDS locked" value={read("21,400,000")} />
       <MetricCard compact label="TVL" value={v(tvl)} />
-      <MetricCard compact label="Rewards · 7d (LORDS)" value={v("48,210")} />
-      <MetricCard compact label="Rewards · 30d (LORDS)" value={v("201,884")} />
+      <MetricCard compact label="Rewards · last week (LORDS)" value={v("2,186")} />
+      <MetricCard compact label="Rewards · 4 weeks (LORDS)" value={v("3,361")} />
       <MetricCard
         compact
         label="Trailing APY · 4w"
-        value={read("18.42%")}
+        value={read("0.26%")}
         valueClassName={readFailed ? undefined : "text-trade-up"}
       />
     </VelordsStats>
@@ -140,7 +153,7 @@ function Panel({ children }: { children: React.ReactNode }) {
 }
 
 function RewardsChart() {
-  return <VeLordsRewardsChart data={rewardBurns} selectedPeriod="3m" />;
+  return <VeLordsRewardsChart weeks={poolWeeks} selectedPeriod="3m" />;
 }
 
 function SourcesAndLocks() {
@@ -391,6 +404,25 @@ export const RewardsPanelSubmitting: Story = {
 };
 
 export const Chart: Story = { render: () => <RewardsChart /> };
+export const ChartLoading: Story = {
+  render: () => <VeLordsRewardsChart isLoading selectedPeriod="3m" />,
+};
+export const ChartEmpty: Story = {
+  render: () => (
+    <VeLordsRewardsChart
+      weeks={poolWeeks.map((w) => ({ ...w, tokensWei: "0" }))}
+      selectedPeriod="3m"
+    />
+  ),
+};
+export const ChartError: Story = {
+  render: () => (
+    <VeLordsRewardsChart
+      errorMessage="Could not read the reward pool. Try again in a minute."
+      selectedPeriod="3m"
+    />
+  ),
+};
 
 export const Sources: Story = {
   render: () => <VelordsSourceBreakdown data={sources} addressUrl={addressUrl} />,

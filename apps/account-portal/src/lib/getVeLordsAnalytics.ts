@@ -4,7 +4,6 @@ import {
   aggregateRewardsBySource,
   aggregateRewardsByWeek,
   getPeriodRange,
-  sumRewardsInLastNDays,
 } from "@/lib/velords-analytics";
 import type { VelordsPeriod } from "@/lib/velords-analytics";
 import { and, eq, gte, lte } from "@realms-world/db";
@@ -29,36 +28,6 @@ function resolvePeriod(
 ): VelordsPeriod {
   return value ?? "3m";
 }
-
-export const getVelordsOverview = createServerFn({ method: "GET" })
-  .inputValidator((input: unknown) => GetVelordsAnalyticsInput.parse(input))
-  .handler(async (ctx) => {
-    const period = resolvePeriod(ctx.data.period);
-    const { start, end } = getPeriodRange(period, new Date());
-
-    const rewardsRows = await db.query.velords_rewards_received.findMany({
-      where: and(
-        gte(velords_rewards_received.timestamp, start),
-        lte(velords_rewards_received.timestamp, end),
-      ),
-    });
-
-    const rewards7dWei = sumRewardsInLastNDays(rewardsRows, 7, end);
-    const rewards30dWei = sumRewardsInLastNDays(rewardsRows, 30, end);
-    const totalPeriodRewardsWei = rewardsRows
-      .reduce((acc, row) => acc + BigInt(row.amount.toString()), 0n)
-      .toString();
-    const sources = aggregateRewardsBySource(rewardsRows);
-
-    return {
-      period,
-      asOf: end,
-      rewards7dWei,
-      rewards30dWei,
-      totalPeriodRewardsWei,
-      topSource: sources[0] ?? null,
-    };
-  });
 
 export const getVelordsRewardsSeries = createServerFn({ method: "GET" })
   .inputValidator((input: unknown) => GetVelordsAnalyticsInput.parse(input))
@@ -131,14 +100,6 @@ export const getVelordsLockActivity = createServerFn({ method: "GET" })
       totalUpdates,
       uniqueWalletsInPeriod,
     };
-  });
-
-export const getVelordsOverviewQueryOptions = (
-  input?: z.infer<typeof GetVelordsAnalyticsInput>,
-) =>
-  queryOptions({
-    queryKey: ["velordsOverview", input],
-    queryFn: () => getVelordsOverview({ data: input ?? {} }),
   });
 
 export const getVelordsRewardsSeriesQueryOptions = (
