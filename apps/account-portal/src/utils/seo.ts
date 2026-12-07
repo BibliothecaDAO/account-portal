@@ -1,10 +1,20 @@
-export const SHARE_IMAGE = "/brand/share.png";
+import { env } from "env";
+
+export const SHARE_IMAGE_PATH = "/brand/share.png";
+
+/**
+ * Link previews fetch the image from the page's origin, so the URL is absolute when the deploy
+ * names its origin (`VITE_BASE_URL`) and stays a path when it does not.
+ */
+export function shareImageUrl(baseUrl: string | undefined = env.VITE_BASE_URL) {
+  return baseUrl ? new URL(SHARE_IMAGE_PATH, baseUrl).href : SHARE_IMAGE_PATH;
+}
 
 export const seo = ({
   title,
   description,
   keywords,
-  image = SHARE_IMAGE,
+  image = shareImageUrl(),
 }: {
   title: string;
   description?: string;

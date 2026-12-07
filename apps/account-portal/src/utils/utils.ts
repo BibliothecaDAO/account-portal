@@ -42,7 +42,7 @@ export function formatNumber(
   maximumFractionDigits = 2,
 ) {
   if (amount === null || amount === undefined) {
-    return "-";
+    return "—";
   }
   const formatter = new Intl.NumberFormat("en-US", {
     maximumFractionDigits,

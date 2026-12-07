@@ -65,7 +65,7 @@ export const navGroups: NavGroup[] = [
           { title: "Merch Shop", url: "https://shop.realms.world/" },
           { title: "Discord", url: "https://discord.com/invite/realmsworld" },
           { title: "X", url: "https://x.com/lootrealms" },
-          { title: "Github", url: "https://github.com/bibliothecaDAO" },
+          { title: "GitHub", url: "https://github.com/bibliothecaDAO" },
         ],
       },
       {

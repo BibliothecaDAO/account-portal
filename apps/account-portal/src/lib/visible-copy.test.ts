@@ -33,7 +33,7 @@ function findInStrings(pattern: RegExp): string[] {
   return listCopySources(srcDir).flatMap((file) => {
     const copy = readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\/|(?<![:"'`])\/\/.*$/gm, "");
     return (copy.match(text) ?? [])
-      .filter((literal) => !/^["'`]@?[\w./-]+["'`]$/.test(literal) && pattern.test(literal))
+      .filter((literal) => !/^["'`]@?[a-z][\w./-]*["'`]$|^["'`][^\s"'`]*\/[^\s"'`]*["'`]$/.test(literal) && pattern.test(literal))
       .map((literal) => `${relative(srcDir, file)}: ${literal}`);
   });
 }
@@ -53,6 +53,10 @@ describe("visible copy", () => {
 
   it("calls X by its name", () => {
     expect(findInStrings(/\bTwitter\b/)).toEqual([]);
+  });
+
+  it("spells GitHub with a capital H", () => {
+    expect(findInStrings(/\bGithub\b/)).toEqual([]);
   });
 
   it("names the site Realms.World", () => {

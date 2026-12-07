@@ -162,9 +162,9 @@ export function DelegateProfileForm({
             name="github"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Github</FormLabel>
+                <FormLabel>GitHub</FormLabel>
                 <FormControl>
-                  <Input placeholder="Your Github username" {...field} />
+                  <Input placeholder="Your GitHub username" {...field} />
                 </FormControl>
                 <FormMessage />
               </FormItem>
