@@ -164,6 +164,22 @@ describe("burn-routed breakdown", () => {
     expect(html).toContain("No burn-routed $LORDS in this period.");
   });
 
+  it("lets every header wrap and right-aligns the numeric ones, so four columns fit a 360 px card", () => {
+    const html = renderToStaticMarkup(
+      <VelordsSourceBreakdown
+        addressUrl={(a) => a}
+        data={[{ sender: "0x1", totalWei: "1", txCount: 1, sharePercent: "100" }]}
+      />,
+    );
+    const headers = [...html.matchAll(/<th data-slot="table-head" class="([^"]*)"[^>]*>\s*([^<]+?)\s*</g)].map((m) => [m[2], m[1]]);
+
+    expect(headers.map(([text]) => text)).toEqual(["Source", "LORDS", "Share of listed", "Txs"]);
+    for (const [text, classes] of headers.slice(1)) {
+      expect(classes, text).toContain("whitespace-normal");
+      expect(classes, text).toContain("text-right");
+    }
+  });
+
   it("shows its own error under its title, never the empty state", () => {
     const html = render({ isError: true });
 

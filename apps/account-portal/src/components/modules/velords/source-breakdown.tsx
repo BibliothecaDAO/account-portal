@@ -94,9 +94,11 @@ export function VelordsSourceBreakdown({
           <TableHeader>
             <TableRow>
               <TableHead className="pl-0">Source</TableHead>
-              <TableHead className="px-1.5 text-right">LORDS</TableHead>
-              <TableHead className="px-1.5 text-right">Share of listed</TableHead>
-              <TableHead className="pr-0 pl-1.5 text-right">Txs</TableHead>
+              <TableHead className="px-1.5 text-right whitespace-normal">LORDS</TableHead>
+              <TableHead className="h-auto px-1.5 py-2 text-right whitespace-normal">
+                Share of listed
+              </TableHead>
+              <TableHead className="pr-0 pl-1.5 text-right whitespace-normal">Txs</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
