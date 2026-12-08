@@ -1068,6 +1068,8 @@ describe("createRpcLimiter", () => {
         if (immediate) start();
         else setTimeout(start, arrival);
       });
+      // The result is read at the end; a task that fails must not be reported as unhandled meanwhile.
+      promise.catch(() => undefined);
       outcomes.set(id, { expected: fails || throwsFirst ? "fail" : "ok", promise });
     };
     for (let i = 0; i < 120; i++) spawn(0);
