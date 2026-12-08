@@ -1019,7 +1019,7 @@ describe("createRpcLimiter", () => {
     expect(m.started).toEqual(["first", "rejected", "last"]);
   });
 
-  it("stays at six or fewer over many tasks of random length that fail at random, and every task settles", async () => {
+  it("stays at six or fewer over many tasks of random length that fail at random, with follow-up calls started the moment a call finishes, and every task settles", async () => {
     // A seeded generator, so a failure repeats.
     let seed = 20261208;
     const random = () => {
@@ -1030,45 +1030,77 @@ describe("createRpcLimiter", () => {
     };
     const limiter = createRpcLimiter(6);
     const m = meter();
-    const expected: ("ok" | "fail")[] = [];
+    const outcomes = new Map<number, { expected: "ok" | "fail"; promise: Promise<unknown> }>();
+    let nextId = 0;
 
-    const tasks = Array.from({ length: 400 }, (_, i) => {
+    /** Starts one task. When it finishes, it may start follow-ups in the very microtask turn that frees its slot. */
+    const spawn = (depth: number, immediate = false): void => {
+      const id = nextId++;
       const fails = random() < 0.25;
-      const ms = random() < 0.5 ? 0 : Math.floor(random() * 3);
-      const arrival = random() < 0.5 ? 0 : Math.floor(random() * 5);
       const throwsFirst = random() < 0.05;
-      expected.push(fails || throwsFirst ? "fail" : "ok");
-      return new Promise<string>((resolve, reject) => {
-        setTimeout(() => {
-          limiter
-            .run(() => {
-              if (throwsFirst) throw new Error(`sync ${i}`);
-              return m.task(`t${i}`, async () => {
-                await new Promise((r) => setTimeout(r, ms));
-                if (fails) throw new Error(`fail ${i}`);
-                return `ok ${i}`;
-              })();
-            })
-            .then(resolve, reject);
-        }, arrival);
+      const ms = random() < 0.5 ? 0 : Math.floor(random() * 3);
+      const follow = depth < 3 ? Math.floor(random() * 3) : 0;
+      const run = () =>
+        limiter.run(() => {
+          if (throwsFirst) throw new Error(`sync ${id}`);
+          const finished = m.task(`t${id}`, async () => {
+            if (ms > 0) await new Promise((r) => setTimeout(r, ms));
+            else await tick();
+            if (fails) throw new Error(`fail ${id}`);
+            return `ok ${id}`;
+          })();
+          // Registered after the limiter's own wait on `finished`, so it runs right after the slot is
+          // released and before the next waiter has woken: the moment a newcomer could jump in.
+          queueMicrotask(() => {
+            void finished.then(
+              () => Array.from({ length: follow }, () => spawn(depth + 1, true)),
+              () => Array.from({ length: follow }, () => spawn(depth + 1, true)),
+            );
+          });
+          return finished;
+        });
+      const arrival = random() < 0.5 ? 0 : Math.floor(random() * 5);
+      const promise = new Promise<unknown>((resolve, reject) => {
+        // A follow-up asks for its slot at once, in the turn that freed the one before it.
+        const start = () => {
+          run().then(resolve, reject);
+        };
+        if (immediate) start();
+        else setTimeout(start, arrival);
       });
-    });
+      outcomes.set(id, { expected: fails || throwsFirst ? "fail" : "ok", promise });
+    };
+    for (let i = 0; i < 120; i++) spawn(0);
 
-    const settled = await Promise.allSettled(tasks);
+    // Follow-ups are added while the first ones run, so wait until the set stops growing.
+    let seen = -1;
+    while (seen !== outcomes.size) {
+      seen = outcomes.size;
+      await Promise.allSettled([...outcomes.values()].map((o) => o.promise));
+    }
+    const results = await Promise.all(
+      [...outcomes.values()].map(async (o) => ({
+        expected: o.expected,
+        actual: await o.promise.then(
+          () => "ok" as const,
+          () => "fail" as const,
+        ),
+      })),
+    );
 
-    expect(settled).toHaveLength(400);
-    expect(settled.map((r) => (r.status === "fulfilled" ? "ok" : "fail"))).toEqual(expected);
+    expect(results.length).toBeGreaterThan(200);
+    expect(results.filter((r) => r.actual !== r.expected)).toEqual([]);
     expect(m.peak()).toBeLessThanOrEqual(6);
     expect(m.inFlight()).toBe(0);
 
     // No slot leaked: six calls can still run at once, and no more.
     const again = meter();
     const gate = deferred();
-    const six = Array.from({ length: 12 }, (_, i) => limiter.run(again.task(`again ${i}`, () => gate.promise)));
+    const twelve = Array.from({ length: 12 }, (_, i) => limiter.run(again.task(`again ${i}`, () => gate.promise)));
     await tick();
     expect(again.inFlight()).toBe(6);
     gate.resolve();
-    await Promise.all(six);
+    await Promise.all(twelve);
     expect(again.peak()).toBe(6);
   });
 
