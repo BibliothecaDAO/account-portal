@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import type * as React from "react";
-import RWLogo from "@/components/icons/rw-logo.svg?react";
 import {
   Sidebar,
   SidebarContent,
@@ -31,13 +30,17 @@ export function AppSidebar({
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton size="lg" asChild tooltip="Realms Portal">
+            <SidebarMenuButton size="lg" asChild tooltip="Realms.World account portal">
               <Link to="/">
                 <span className="flex size-8 shrink-0 items-center justify-center">
-                  <RWLogo className="h-auto w-8" />
+                  <img
+                    src="/brand/realms-small.png"
+                    alt=""
+                    className="size-8"
+                  />
                 </span>
                 <span className="grid flex-1 text-left leading-tight">
-                  <span className="realm-title truncate text-base">Realms</span>
+                  <span className="realm-title truncate text-base">Realms.World</span>
                   <span className="realm-label truncate">Account portal</span>
                 </span>
               </Link>

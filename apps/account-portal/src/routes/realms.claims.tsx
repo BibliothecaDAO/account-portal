@@ -12,7 +12,7 @@ function RouteComponent() {
     <PageContainer>
       <PageHeader
         title="Claims"
-        description="Claim remaining LORDS emissions for Realms held on Starknet and review past claims."
+        description="Claim remaining $LORDS emissions for Realms held on Starknet and review past claims."
       />
       <ClaimRewards />
     </PageContainer>

@@ -33,7 +33,7 @@ export function LoginCardView({ action }: { action: ReactNode }) {
       <CardHeader className="pb-2 text-center">
         <CardTitle className="text-2xl">Connect your wallet</CardTitle>
         <CardDescription>
-          Use a Starknet wallet to manage your Realms, LORDS and votes.
+          Use a Starknet wallet to manage your Realms, $LORDS, and votes.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-5">
@@ -44,11 +44,11 @@ export function LoginCardView({ action }: { action: ReactNode }) {
           />
           <FeatureItem
             title="Claim LORDS"
-            description="Collect Realm emissions and veLORDS rewards"
+            description="Collect Realm emissions and veLords rewards"
           />
           <FeatureItem
             title="Stake LORDS"
-            description="Lock LORDS for voting power and weekly rewards"
+            description="Lock $LORDS for voting power and weekly rewards"
           />
           <FeatureItem
             title="Vote"

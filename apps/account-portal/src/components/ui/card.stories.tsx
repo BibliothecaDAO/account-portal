@@ -26,7 +26,7 @@ export const Default: Story = {
       <CardHeader>
         <div className="space-y-1">
           <CardTitle>Staking</CardTitle>
-          <CardDescription>Lock LORDS to earn veLORDS rewards.</CardDescription>
+          <CardDescription>Lock $LORDS to earn veLords rewards.</CardDescription>
         </div>
         <CardAction>
           <Button size="sm" variant="outline">

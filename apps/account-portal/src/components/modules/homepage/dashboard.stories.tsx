@@ -188,7 +188,7 @@ function DashboardPage() {
     <PageContainer>
       <PageHeader
         title="Dashboard"
-        description="Your Realms, LORDS, rewards and governance across Ethereum and Starknet."
+        description="Your Realms, $LORDS, rewards, and governance across Ethereum and Starknet."
         actions={
           <Button variant="outline" size="sm">
             <Gavel />

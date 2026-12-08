@@ -42,7 +42,7 @@ export function formatNumber(
   maximumFractionDigits = 2,
 ) {
   if (amount === null || amount === undefined) {
-    return "-";
+    return "—";
   }
   const formatter = new Intl.NumberFormat("en-US", {
     maximumFractionDigits,
@@ -63,13 +63,11 @@ export function abbreviateNumber(value: number | string): string {
   return num.toString();
 }
 
-export function shortenName(name: string, charLength?: number): string {
-  if (name.length > (charLength ?? 18)) {
-    const firstPart = name.substring(0, 22);
-    return (firstPart + "...").toLowerCase();
-  } else {
-    return name.toLowerCase();
-  }
+export function shortenName(name: string, charLength = 18): string {
+  const lowered = name.toLowerCase();
+  return lowered.length > charLength
+    ? `${lowered.slice(0, charLength)}...`
+    : lowered;
 }
 export const trimAddress = (addr?: string): string => {
   if (!addr?.startsWith("0x")) return addr ?? "";

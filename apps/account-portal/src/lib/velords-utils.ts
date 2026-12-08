@@ -113,6 +113,11 @@ export function formatStakedShare(sharePercent: number): string {
   return `${Math.round(sharePercent)}%`;
 }
 
+/** The lock slider's label: "Lock Duration (+1 week)", never "(+1 weeks)". */
+export function formatLockExtension(weeks: number): string {
+  return `Lock Duration (+${weeks} week${weeks === 1 ? "" : "s"})`;
+}
+
 export const UNKNOWN_VALUE = "—";
 
 /** `undefined` while loading, so the caller shows a skeleton; a value that never came is "—", not 0. */
@@ -137,28 +142,29 @@ export function formatTvlDisplay(
 
 /** "Copy summary" text. An unknown figure reads "—" with no unit, never a false number. */
 export function buildVelordsSummary({
-  period,
   tvl,
   lordsLocked,
-  rewards30d,
+  rewards4Weeks,
+  rewardsRange,
   apyPercent,
   date,
 }: {
-  period: string;
   tvl?: string;
   lordsLocked?: string;
-  rewards30d?: string;
+  rewards4Weeks?: string;
+  /** The four final weeks as "Nov 5 to Dec 3"; absent when fewer than four are final. */
+  rewardsRange?: string;
   apyPercent?: string;
   date: string;
 }): string {
   const withUnit = (value: string | undefined, unit: string) =>
     value && value !== UNKNOWN_VALUE ? `${value}${unit}` : UNKNOWN_VALUE;
   return [
-    `veLords Dashboard (${period})`,
+    "veLords Dashboard",
     `TVL: ${tvl ?? UNKNOWN_VALUE}`,
     `Locked: ${withUnit(lordsLocked, " LORDS")}`,
-    `30d Rewards: ${withUnit(rewards30d, " LORDS")}`,
-    `APY: ${withUnit(apyPercent, "%")}`,
+    `Rewards, 4 final weeks${rewardsRange ? ` (${rewardsRange})` : ""}: ${withUnit(rewards4Weeks, " LORDS")}`,
+    `APY, same 4 weeks: ${withUnit(apyPercent, "%")}`,
     `Updated: ${date}`,
   ].join(" | ");
 }

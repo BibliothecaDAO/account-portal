@@ -220,7 +220,7 @@ export function Homepage({ address }: { address: `0x${string}` }) {
             void runWithErrorToast(claimRealmsRewards, "Unable to claim Realms rewards")
           }
           onClaimVeLords={() =>
-            void runWithErrorToast(claimVeLordsRewards, "Unable to claim veLORDS rewards")
+            void runWithErrorToast(claimVeLordsRewards, "Unable to claim veLords rewards")
           }
         />
         {delegateSection}

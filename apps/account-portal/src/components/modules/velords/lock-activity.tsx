@@ -1,3 +1,5 @@
+import { formatShortDate } from "@/lib/velords-pool";
+import { LOCK_ERROR_COPY } from "./trends-copy";
 import { SectionCard } from "@/components/ui/section-card";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -18,16 +20,22 @@ export interface WeeklyLockActivityRow {
 export function VelordsLockActivity({
   data,
   isLoading,
+  isError,
 }: {
   data: WeeklyLockActivityRow[];
   isLoading?: boolean;
+  isError?: boolean;
 }) {
   return (
     <SectionCard
       title="Lock activity"
       description="Weekly lock updates and unique wallets."
     >
-      {isLoading ? (
+      {isError ? (
+        <p role="alert" className="text-destructive py-6 text-center text-sm">
+          {LOCK_ERROR_COPY}
+        </p>
+      ) : isLoading ? (
         <div className="space-y-2">
           {Array.from({ length: 4 }, (_, i) => (
             <Skeleton key={i} className="h-10 w-full" />
@@ -50,7 +58,7 @@ export function VelordsLockActivity({
             {data.map((row) => (
               <TableRow key={row.week}>
                 <TableCell className="realm-stat whitespace-nowrap">
-                  {row.week}
+                  {formatShortDate(Date.parse(row.week) / 1000)}
                 </TableCell>
                 <TableCell className="realm-stat text-right">
                   {row.updates}

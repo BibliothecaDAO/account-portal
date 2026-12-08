@@ -91,8 +91,8 @@ export function ProposalRow({
           <span className="min-w-0 truncate">
             by {authorName || shortenAddress(proposal.author.id)}
           </span>
-          <span>{formatNumber(proposal.vote_count, 0)} voters</span>
-          <span>{formatNumber(scoresTotal, 0)} votes</span>
+          <span>{`${formatNumber(proposal.vote_count, 0)} voter${proposal.vote_count === 1 ? "" : "s"}`}</span>
+          <span>{`${formatNumber(scoresTotal, 0)} vote${scoresTotal === 1 ? "" : "s"}`}</span>
           <span>
             {formatDistanceToNow(proposal.max_end * 1000)}{" "}
             {isActive ? "left" : "ago"}
