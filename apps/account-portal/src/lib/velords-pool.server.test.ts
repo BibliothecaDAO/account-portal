@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { hash } from "starknet";
 import { parseEther } from "viem";
@@ -529,6 +530,160 @@ describe("readPoolRewards", () => {
     });
   });
 
+  describe("a malformed felt", () => {
+    /** Every value a node reply could carry that is not a plain felt, and why it must not decode to a number. */
+    const FIELD_PRIME = 2n ** 251n + 17n * 2n ** 192n + 1n;
+    const badFelts: [string, unknown][] = [
+      ["an empty string (BigInt gives 0n)", ""],
+      ["a blank string (BigInt gives 0n)", " "],
+      ["null", null],
+      ["undefined", undefined],
+      ["a number", 30],
+      ["a bigint", 30n],
+      ["an object", { low: "0x1" }],
+      ["a bare 0x", "0x"],
+      ["a negative", "-1"],
+      ["an exponent", "1e3"],
+      ["a non-hex digit", "0x1g"],
+      ["an uppercase prefix", "0X1"],
+      ["a decimal point", "1.5"],
+      ["a sign on hex", "+0x1"],
+      ["leading space", " 0x1e"],
+      ["trailing space", "0x1e "],
+      ["padded decimal", " 30 "],
+      ["a newline", "30\n"],
+      ["65 hex digits", `0x${"1".repeat(65)}`],
+      ["79 decimal digits", "1".repeat(79)],
+      ["the field prime, in hex", `0x${FIELD_PRIME.toString(16)}`],
+      ["the field prime, in decimal", FIELD_PRIME.toString()],
+      ["above the field prime", `0x${(FIELD_PRIME + 1n).toString(16)}`],
+      ["a limb of 2^128", `0x${(2n ** 128n).toString(16)}`],
+    ];
+
+    const NOV_26_KEY = `${POOL}:${NOV_26}`;
+    /** A pool whose true allocation for Nov 26 is 30 LORDS, and whose first reply to `entrypoint` for that week is `reply`. */
+    const poisoned = (entrypoint: string, reply: unknown[]) => {
+      const pool = fakePool({
+        tokens: { [NOV_26]: parseEther("30"), [DEC_03]: parseEther("20") },
+        supply: { [NOV_26]: parseEther("1000"), [DEC_03]: parseEther("1000") },
+        lastTokenTime: sec("2026-12-07T10:24:00Z"),
+        timeCursor: sec("2026-12-07T00:00:00Z"),
+      });
+      let armed = true;
+      const provider: PoolProvider = {
+        ...pool.provider,
+        callContract: (call, block) => {
+          const forThisWeek = call.calldata.length === 0 || call.calldata[0] === String(NOV_26);
+          if (armed && call.entrypoint === entrypoint && forThisWeek) {
+            armed = false;
+            return Promise.resolve(reply as string[]);
+          }
+          return pool.provider.callContract(call, block);
+        },
+      };
+      return { pool, provider };
+    };
+
+    const limbs: [string, (bad: unknown) => unknown[]][] = [
+      ["the low limb", (bad) => [bad, "0x0"]],
+      ["the high limb", (bad) => ["0x1", bad]],
+    ];
+
+    for (const [name, bad] of badFelts) {
+      for (const [limb, shape] of limbs) {
+        it(`fails ${name} in ${limb} of an allocation, caches nothing, and the next valid read returns 30`, async () => {
+          const { pool, provider } = poisoned("get_tokens_per_week", shape(bad));
+
+          await expect(read(pool, { provider })).rejects.toThrow("Malformed reply from get_tokens_per_week");
+          await tick();
+          // Nothing was cached for the week whose reply was bad; the other week's valid values may be.
+          expect(cache.get(NOV_26_KEY)?.allocationWei).toBeUndefined();
+          expect([...cache.values()].some((entry) => entry.allocationWei === 0n)).toBe(false);
+
+          const { weeks } = await read(pool);
+          expect(weeks[0]?.allocationWei).toBe(parseEther("30").toString());
+          expect(weeks[0]?.allocationFinal).toBe(true);
+          expect(cache.get(`${POOL}:${NOV_26}`)?.allocationWei).toBe(parseEther("30"));
+        });
+      }
+
+      it(`fails ${name} in a supply limb, caches nothing, and the next valid read returns the true supply`, async () => {
+        const { pool, provider } = poisoned("get_ve_supply", [bad, "0x0"]);
+
+        await expect(read(pool, { provider })).rejects.toThrow("Malformed reply from get_ve_supply");
+        await tick();
+        expect(cache.get(NOV_26_KEY)?.veSupplyWei).toBeUndefined();
+        expect([...cache.values()].some((entry) => entry.veSupplyWei === 0n)).toBe(false);
+
+        const { weeks } = await read(pool);
+        expect(weeks[0]?.veSupplyWei).toBe(parseEther("1000").toString());
+      });
+
+      for (const entrypoint of ["get_time_cursor", "get_last_token_time"]) {
+        it(`fails ${name} as the ${entrypoint} felt, caches nothing, and the next valid read returns 30`, async () => {
+          const { pool, provider } = poisoned(entrypoint, [bad]);
+
+          await expect(read(pool, { provider })).rejects.toThrow(`Malformed reply from ${entrypoint}`);
+          expect(cache.size).toBe(0);
+
+          const { weeks } = await read(pool);
+          expect(weeks[0]?.allocationWei).toBe(parseEther("30").toString());
+        });
+      }
+    }
+
+    it("fails a reply that is not an array, or has the wrong number of felts", async () => {
+      for (const [label, reply] of [["undefined", undefined], ["null", null], ["a string", "0x1"], ["an object", {}], ["a number", 7]] as const) {
+        const { pool, provider } = poisoned("get_tokens_per_week", reply as unknown as unknown[]);
+        await expect(read(pool, { provider, cache: new Map() }), label).rejects.toThrow("Malformed reply");
+      }
+      for (const [entrypoint, reply] of [
+        ["get_time_cursor", ["0x1", "0x2"]],
+        ["get_last_token_time", []],
+        ["get_tokens_per_week", ["0x1"]],
+        ["get_ve_supply", ["0x1", "0x2", "0x3"]],
+      ] as const) {
+        const { pool, provider } = poisoned(entrypoint, [...reply]);
+        await expect(read(pool, { provider, cache: new Map() }), entrypoint).rejects.toThrow("Malformed reply");
+      }
+    });
+
+    it("reads a plain felt in hex or decimal, in either case, and a real zero", async () => {
+      const cases: [string, bigint][] = [
+        ["0x1e", 30n],
+        ["0x1E", 30n],
+        ["30", 30n],
+        ["0x0", 0n],
+        ["0", 0n],
+        [`0x${"0".repeat(62)}1e`, 30n],
+        [`0x${(2n ** 128n - 1n).toString(16)}`, 2n ** 128n - 1n],
+      ];
+      for (const [text, value] of cases) {
+        const { pool, provider } = poisoned("get_tokens_per_week", [text, "0x0"]);
+        const { weeks } = await read(pool, { provider, cache: new Map() });
+        expect(weeks[0]?.allocationWei, text).toBe(value.toString());
+      }
+    });
+
+    it("keeps BigInt( out of everything but the one strict parser: no other call takes reply data", () => {
+      const source = readFileSync(new URL("./velords-pool.server.ts", import.meta.url), "utf8");
+      const code = source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
+
+      const calls = [...code.matchAll(/\bBigInt\(/g)];
+      expect(calls).toHaveLength(1);
+
+      const parser = code.slice(code.indexOf("function parseFelt"), code.indexOf("function felts"));
+      expect(parser.length).toBeGreaterThan(0);
+      expect(parser).toContain("BigInt(value)");
+      // The parser tests the shape before it converts, and the field prime after.
+      expect(parser.indexOf("HEX_FELT.test")).toBeLessThan(parser.indexOf("BigInt(value)"));
+      expect(parser.indexOf("BigInt(value)")).toBeLessThan(parser.indexOf("FIELD_PRIME"));
+      // No other conversion of reply data: no Number(, parseInt or parseFloat on a reply value.
+      expect(code).not.toMatch(/\b(?:parseInt|parseFloat)\(/);
+      expect(code).not.toMatch(/\bNumber\((?!value\))/);
+    });
+  });
+
   describe("the block lookup", () => {
     const lookup = (reply: () => Promise<number>, pool: ReturnType<typeof fakePool>): PoolProvider => ({
       ...pool.provider,
@@ -743,6 +898,211 @@ describe("createRpcLimiter", () => {
 
     await expect(limiter.run(() => Promise.reject(new Error("boom")))).rejects.toThrow("boom");
     await expect(limiter.run(() => Promise.resolve(7))).resolves.toBe(7);
+  });
+
+  /** Counts the tasks running at once, from inside the tasks, so a slot taken twice shows. */
+  const meter = () => {
+    let inFlight = 0;
+    let peak = 0;
+    const started: string[] = [];
+    const task = <T,>(name: string, body: () => Promise<T>) => async () => {
+      started.push(name);
+      inFlight++;
+      peak = Math.max(peak, inFlight);
+      try {
+        return await body();
+      } finally {
+        inFlight--;
+      }
+    };
+    return { task, started, peak: () => peak, inFlight: () => inFlight };
+  };
+  const deferred = () => {
+    let resolve: () => void = () => undefined;
+    const promise = new Promise<void>((r) => {
+      resolve = r;
+    });
+    return { promise, resolve };
+  };
+
+  it("never lets a second holder arriving during a slot handoff push calls in flight past six", async () => {
+    const limiter = createRpcLimiter(6);
+    const m = meter();
+    const gates = Array.from({ length: 6 }, deferred);
+    const running: Promise<void>[] = [];
+    let first: Promise<void> | undefined;
+
+    gates.forEach((gate, i) => {
+      const task = m.task(`running ${i}`, () => gate.promise);
+      running.push(
+        limiter.run(() => {
+          const promise = task();
+          if (i === 0) first = promise;
+          return promise;
+        }),
+      );
+    });
+    const queued = limiter.run(m.task("waiting", () => Promise.resolve()));
+    expect(m.inFlight()).toBe(6);
+
+    // The newcomer starts in the microtask that runs right after the first call finishes: after its
+    // slot is released and before the waiter has woken to claim it.
+    let newcomer: Promise<void> | undefined;
+    void first?.then(() => {
+      newcomer = limiter.run(m.task("newcomer", () => Promise.resolve()));
+    });
+    gates[0]?.resolve();
+    gates.slice(1).forEach((gate) => gate.resolve());
+    await Promise.all([...running, queued, newcomer]);
+
+    expect(m.peak()).toBe(6);
+    expect(m.started.slice(-2)).toEqual(["waiting", "newcomer"]);
+  });
+
+  it("runs waiters first in, first out, and a newcomer after them, never ahead", async () => {
+    const limiter = createRpcLimiter(2);
+    const m = meter();
+    const a = deferred();
+    const b = deferred();
+    let first: Promise<void> | undefined;
+    const all = [
+      limiter.run(() => (first = m.task("A", () => a.promise)())),
+      limiter.run(m.task("B", () => b.promise)),
+      limiter.run(m.task("C", () => Promise.resolve())),
+      limiter.run(m.task("D", () => Promise.resolve())),
+    ];
+    let newcomer: Promise<void> | undefined;
+    void first?.then(() => {
+      newcomer = limiter.run(m.task("E", () => Promise.resolve()));
+    });
+    a.resolve();
+    b.resolve();
+    await Promise.all([...all, newcomer]);
+
+    expect(m.started).toEqual(["A", "B", "C", "D", "E"]);
+    expect(m.peak()).toBe(2);
+  });
+
+  it("runs ten waiters in the order they arrived", async () => {
+    const limiter = createRpcLimiter(1);
+    const m = meter();
+    const gate = deferred();
+
+    const all = [
+      limiter.run(m.task("0", () => gate.promise)),
+      ...Array.from({ length: 10 }, (_, i) => limiter.run(m.task(String(i + 1), () => Promise.resolve()))),
+    ];
+    gate.resolve();
+    await Promise.all(all);
+
+    expect(m.started).toEqual(Array.from({ length: 11 }, (_, i) => String(i)));
+    expect(m.peak()).toBe(1);
+  });
+
+  it("hands a slot back at once from a task that fails, or throws before it returns a promise", async () => {
+    const limiter = createRpcLimiter(1);
+    const m = meter();
+    const gate = deferred();
+
+    const first = limiter.run(m.task("first", () => gate.promise));
+    const threw = limiter.run(() => {
+      throw new Error("aborted before it started");
+    });
+    const rejected = limiter.run(m.task("rejected", () => Promise.reject(new Error("boom"))));
+    const last = limiter.run(m.task("last", () => Promise.resolve("done")));
+    gate.resolve();
+
+    await first;
+    await expect(threw).rejects.toThrow("aborted before it started");
+    await expect(rejected).rejects.toThrow("boom");
+    await expect(last).resolves.toBe("done");
+    expect(m.started).toEqual(["first", "rejected", "last"]);
+  });
+
+  it("stays at six or fewer over many tasks of random length that fail at random, and every task settles", async () => {
+    // A seeded generator, so a failure repeats.
+    let seed = 20261208;
+    const random = () => {
+      seed = (seed + 0x6d2b79f5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    const limiter = createRpcLimiter(6);
+    const m = meter();
+    const expected: ("ok" | "fail")[] = [];
+
+    const tasks = Array.from({ length: 400 }, (_, i) => {
+      const fails = random() < 0.25;
+      const ms = random() < 0.5 ? 0 : Math.floor(random() * 3);
+      const arrival = random() < 0.5 ? 0 : Math.floor(random() * 5);
+      const throwsFirst = random() < 0.05;
+      expected.push(fails || throwsFirst ? "fail" : "ok");
+      return new Promise<string>((resolve, reject) => {
+        setTimeout(() => {
+          limiter
+            .run(() => {
+              if (throwsFirst) throw new Error(`sync ${i}`);
+              return m.task(`t${i}`, async () => {
+                await new Promise((r) => setTimeout(r, ms));
+                if (fails) throw new Error(`fail ${i}`);
+                return `ok ${i}`;
+              })();
+            })
+            .then(resolve, reject);
+        }, arrival);
+      });
+    });
+
+    const settled = await Promise.allSettled(tasks);
+
+    expect(settled).toHaveLength(400);
+    expect(settled.map((r) => (r.status === "fulfilled" ? "ok" : "fail"))).toEqual(expected);
+    expect(m.peak()).toBeLessThanOrEqual(6);
+    expect(m.inFlight()).toBe(0);
+
+    // No slot leaked: six calls can still run at once, and no more.
+    const again = meter();
+    const gate = deferred();
+    const six = Array.from({ length: 12 }, (_, i) => limiter.run(again.task(`again ${i}`, () => gate.promise)));
+    await tick();
+    expect(again.inFlight()).toBe(6);
+    gate.resolve();
+    await Promise.all(six);
+    expect(again.peak()).toBe(6);
+  });
+
+  it("gives a slot back while a call waits to retry, so another read is not held up by its sleep", async () => {
+    const limiter = createRpcLimiter(1);
+    const sleeping = deferred();
+    const pool = fakePool(evidence());
+    let failedOnce = false;
+    const throttled: PoolProvider = {
+      ...pool.provider,
+      getBlockNumber: () => {
+        if (!failedOnce) {
+          failedOnce = true;
+          return Promise.reject(new Error("HTTP 429"));
+        }
+        return pool.provider.getBlockNumber();
+      },
+    };
+    const base = {
+      poolAddress: POOL,
+      startSeconds: DEC_03,
+      endSeconds: DEC_03 + 100,
+      nowMs: ms("2026-12-07T10:30:00Z"),
+      limiter,
+    };
+
+    const slow = readPoolRewards({ ...base, provider: throttled, cache: new Map(), sleep: () => sleeping.promise });
+    await tick();
+    // The first read is asleep between attempts. A second read, on the one shared slot, still finishes.
+    const other = await readPoolRewards({ ...base, provider: fakePool(evidence()).provider, cache: new Map(), sleep: () => Promise.resolve() });
+    expect(other.weeks).toHaveLength(1);
+
+    sleeping.resolve();
+    expect((await slow).weeks).toHaveLength(1);
   });
 });
 

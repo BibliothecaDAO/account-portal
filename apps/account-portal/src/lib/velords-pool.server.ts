@@ -34,16 +34,24 @@ export interface RpcLimiter {
 export function createRpcLimiter(limit: number): RpcLimiter {
   let active = 0;
   const waiting: (() => void)[] = [];
+  /**
+   * A finished call passes its slot straight to the oldest waiter, and `active` does not change.
+   * `active` falls only when nobody is waiting, so there is no moment at which a slot is free
+   * but unclaimed for a newcomer to take.
+   */
   const release = () => {
-    active--;
-    waiting.shift()?.();
+    const next = waiting.shift();
+    if (next) next();
+    else active--;
   };
   return {
     async run<T>(task: () => Promise<T>): Promise<T> {
-      if (active >= limit) {
+      if (active >= limit || waiting.length > 0) {
+        // Woken with the slot already ours: it is counted in `active` and is not counted again.
         await new Promise<void>((resolve) => waiting.push(resolve));
+      } else {
+        active++;
       }
-      active++;
       try {
         return await task();
       } finally {
@@ -109,32 +117,48 @@ function requireBlockNumber(value: unknown): number {
 }
 
 const UINT128 = 1n << 128n;
+const UINT64 = 1n << 64n;
+/** The Starknet field prime, 2^251 + 17 * 2^192 + 1. A felt is below it. */
+const FIELD_PRIME = (1n << 251n) + 17n * (1n << 192n) + 1n;
 
-/** A u256 is two felts, low then high, each below 2^128. */
-function u256(reply: string[], entrypoint: string): bigint {
-  if (reply.length !== 2) throw new MalformedPoolReply(entrypoint);
-  try {
-    const low = BigInt(reply[0] ?? "");
-    const high = BigInt(reply[1] ?? "");
-    if (low < 0n || high < 0n || low >= UINT128 || high >= UINT128) {
-      throw new MalformedPoolReply(entrypoint);
-    }
-    return low + (high << 128n);
-  } catch {
+const HEX_FELT = /^0x[0-9a-fA-F]{1,64}$/;
+const DECIMAL_FELT = /^[0-9]{1,78}$/;
+
+/**
+ * The one place a node's reply value becomes a number. It accepts only a string that is `0x` and
+ * one to 64 hex digits, or one to 78 decimal digits, and that is below the field prime. Everything
+ * else is malformed: `BigInt("")` is `0n` and `BigInt(" 7 ")` is `7n`, so a blank, padded or
+ * missing value would otherwise pass as a real zero and be cached for good.
+ */
+function parseFelt(value: unknown, entrypoint: string): bigint {
+  if (typeof value !== "string" || !(HEX_FELT.test(value) || DECIMAL_FELT.test(value))) {
     throw new MalformedPoolReply(entrypoint);
   }
+  const felt = BigInt(value);
+  if (felt >= FIELD_PRIME) throw new MalformedPoolReply(entrypoint);
+  return felt;
 }
 
-/** A u64 is exactly one felt. */
-function u64(reply: string[], entrypoint: string): number {
-  if (reply.length !== 1) throw new MalformedPoolReply(entrypoint);
-  try {
-    const value = BigInt(reply[0] ?? "");
-    if (value < 0n || value >= 1n << 64n) throw new MalformedPoolReply(entrypoint);
-    return Number(value);
-  } catch {
+/** A reply is an array of exactly `length` felts. */
+function felts(reply: unknown, length: number, entrypoint: string): bigint[] {
+  if (!Array.isArray(reply) || reply.length !== length) {
     throw new MalformedPoolReply(entrypoint);
   }
+  return reply.map((value) => parseFelt(value, entrypoint));
+}
+
+/** A u256 is two felts, low then high, each below 2^128. */
+function u256(reply: unknown, entrypoint: string): bigint {
+  const [low, high] = felts(reply, 2, entrypoint) as [bigint, bigint];
+  if (low >= UINT128 || high >= UINT128) throw new MalformedPoolReply(entrypoint);
+  return low + (high << 128n);
+}
+
+/** A u64 is exactly one felt, below 2^64. */
+function u64(reply: unknown, entrypoint: string): number {
+  const [value] = felts(reply, 1, entrypoint) as [bigint];
+  if (value >= UINT64) throw new MalformedPoolReply(entrypoint);
+  return Number(value);
 }
 
 /**
