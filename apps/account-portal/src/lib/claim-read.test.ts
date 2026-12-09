@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatClaimRead, hasClaimable, simulatedClaimRead, toClaimRead } from "./claim-read";
-
-const simulation = (result: unknown) => [
-  { transaction_trace: { execute_invocation: { result } } },
-];
+import { formatClaimRead, hasClaimable, callClaimRead, toClaimRead } from "./claim-read";
 
 describe("toClaimRead", () => {
   it("keeps a returned 0 as a read", () => {
@@ -34,42 +30,46 @@ describe("toClaimRead", () => {
   });
 });
 
-describe("simulatedClaimRead", () => {
-  it("reads the claimed amount from the simulation", () => {
-    expect(simulatedClaimRead(simulation(["0x1", "0x2", "0x10f0cf064dd59200000", "0x0"]), false, false)).toEqual({
+describe("callClaimRead", () => {
+  it("reads the claimed amount from the low word", () => {
+    expect(callClaimRead(["0x10f0cf064dd59200000", "0x0"], false, false)).toEqual({
       status: "read",
       amount: 5_000n * 10n ** 18n,
     });
   });
 
-  it("keeps a simulated 0 as a read", () => {
-    expect(simulatedClaimRead(simulation(["0x1", "0x2", "0x0", "0x0"]), false, false)).toEqual({
+  it("adds a non-zero high word above the low word", () => {
+    expect(callClaimRead(["0x5", "0x2"], false, false)).toEqual({
       status: "read",
-      amount: 0n,
+      amount: 5n + (2n << 128n),
     });
   });
 
-  it("is reading while the simulation runs, and not known when none runs", () => {
-    expect(simulatedClaimRead(undefined, false, true)).toEqual({ status: "reading" });
-    expect(simulatedClaimRead(undefined, false, false)).toEqual({ status: "unknown" });
+  it("keeps a returned 0 as a read", () => {
+    expect(callClaimRead(["0x0", "0x0"], false, false)).toEqual({ status: "read", amount: 0n });
   });
 
-  it("calls a failed simulation a failed read, not 0", () => {
-    expect(simulatedClaimRead(undefined, true, false)).toEqual({ status: "failed" });
+  it("is reading while the call runs, and not known when none runs", () => {
+    expect(callClaimRead(undefined, false, true)).toEqual({ status: "reading" });
+    expect(callClaimRead(undefined, false, false)).toEqual({ status: "unknown" });
   });
 
-  it("calls a simulation that fails a failed read, whatever it returned before", () => {
-    expect(simulatedClaimRead(simulation(["0x1", "0x2", "0x0", "0x0"]), true, false)).toEqual({ status: "failed" });
-    expect(simulatedClaimRead(simulation(["0x1", "0x2", "0x10f0cf064dd59200000", "0x0"]), true, false)).toEqual({
-      status: "failed",
-    });
+  it("calls a failed call a failed read, not 0", () => {
+    expect(callClaimRead(undefined, true, false)).toEqual({ status: "failed" });
   });
 
-  it("calls a simulation with no result, such as a revert, a failed read", () => {
-    expect(simulatedClaimRead([{ transaction_trace: { execute_invocation: { revert_reason: "x" } } }], false, false)).toEqual({
-      status: "failed",
-    });
-    expect(simulatedClaimRead(simulation(["0x1", "0x2", "not a number"]), false, false)).toEqual({ status: "failed" });
+  it("calls a refetch that fails a failed read, whatever it returned before", () => {
+    expect(callClaimRead(["0x0", "0x0"], true, false)).toEqual({ status: "failed" });
+    expect(callClaimRead(["0x10f0cf064dd59200000", "0x0"], true, false)).toEqual({ status: "failed" });
+  });
+
+  it("calls a result that is not two hex words a failed read", () => {
+    expect(callClaimRead([], false, false)).toEqual({ status: "failed" });
+    expect(callClaimRead(["0x1"], false, false)).toEqual({ status: "failed" });
+    expect(callClaimRead(["0x1", "0x0", "0x0"], false, false)).toEqual({ status: "failed" });
+    expect(callClaimRead(["not a number", "0x0"], false, false)).toEqual({ status: "failed" });
+    expect(callClaimRead([1, 0], false, false)).toEqual({ status: "failed" });
+    expect(callClaimRead("0x1", false, false)).toEqual({ status: "failed" });
   });
 });
 

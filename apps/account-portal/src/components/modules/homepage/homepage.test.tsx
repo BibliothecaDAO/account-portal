@@ -37,8 +37,8 @@ vi.mock("@starknet-start/react", () => ({
     functionName === "get_reward_balance_for" ? mocks.realmsClaim : mocks.lock,
   useSendTransaction: () => ({ sendAsync: vi.fn(), isPending: false }),
 }));
-vi.mock("@/hooks/useSimulateTransactions", () => ({
-  useSimulateTransactions: () => mocks.veLordsClaim,
+vi.mock("@/hooks/use-velords-claimable", () => ({
+  useVeLordsClaimable: () => mocks.veLordsClaim,
 }));
 vi.mock("@tanstack/react-query", () => ({
   useQuery: (options?: { l1Realms?: true; inventory?: true; address?: string }) =>
@@ -81,9 +81,7 @@ const inventory = (count: number): Read => ({
   isPending: false,
   isError: false,
 });
-const simulation = (amount: bigint) => [
-  { transaction_trace: { execute_invocation: { result: ["0x1", "0x2", `0x${amount.toString(16)}`, "0x0"] } } },
-];
+const claimResult = (amount: bigint) => [`0x${amount.toString(16)}`, "0x0"];
 const realms = (count: number) =>
   read({
     collections: count
@@ -129,7 +127,7 @@ describe("Homepage holdings", () => {
     mocks.lock = read(stats[2].some);
     mocks.inventory = inventory(2);
     mocks.realmsClaim = read(0n);
-    mocks.veLordsClaim = read(simulation(0n));
+    mocks.veLordsClaim = read(claimResult(0n));
   });
 
   describe.each(stats)("$label", ({ label, set, zero, some }) => {
@@ -236,7 +234,7 @@ describe("Homepage claims", () => {
     {
       title: "veLORDS rewards",
       set: (r: Read) => (mocks.veLordsClaim = r),
-      cached: simulation,
+      cached: claimResult,
     },
   ] as const;
 
@@ -248,7 +246,7 @@ describe("Homepage claims", () => {
     mocks.lock = read(stats[2].some);
     mocks.inventory = inventory(2);
     mocks.realmsClaim = read(0n);
-    mocks.veLordsClaim = read(simulation(0n));
+    mocks.veLordsClaim = read(claimResult(0n));
   });
 
   describe.each(claims)("$title", ({ title, set, cached }) => {

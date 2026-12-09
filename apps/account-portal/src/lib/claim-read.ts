@@ -21,20 +21,16 @@ export function toClaimRead(value: unknown, isError: boolean, isLoading: boolean
 }
 
 /**
- * The amount a simulated `claim` returns: the low word of the first call's u256, after the call count and result length.
- * A failed simulation, even with an earlier result cached, or one that returned no such word, such as a revert, is a
- * failed read.
+ * The amount a `claim` call returns: its u256 as `[low, high]` hex words. An error, even with an earlier result cached,
+ * or a result that is not two hex words is a failed read.
  */
-export function simulatedClaimRead(
-  simulateData: unknown,
-  isError: boolean,
-  isLoading: boolean,
-): ClaimRead {
-  if (isError || simulateData === undefined) return toClaimRead(undefined, isError, isLoading);
-  const low: unknown = (simulateData as any)?.[0]?.transaction_trace?.execute_invocation?.result?.[2];
-  if (typeof low !== "string") return { status: "failed" };
+export function callClaimRead(result: unknown, isError: boolean, isLoading: boolean): ClaimRead {
+  if (isError || result === undefined) return toClaimRead(undefined, isError, isLoading);
+  if (!Array.isArray(result) || result.length !== 2) return { status: "failed" };
+  const [low, high] = result as unknown[];
+  if (typeof low !== "string" || typeof high !== "string") return { status: "failed" };
   try {
-    return { status: "read", amount: BigInt(low) };
+    return { status: "read", amount: BigInt(low) + (BigInt(high) << 128n) };
   } catch {
     return { status: "failed" };
   }
