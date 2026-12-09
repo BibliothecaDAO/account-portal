@@ -2,7 +2,7 @@ import type { Address } from "@starknet-start/react";
 import type { Call } from "starknet";
 import { useMemo, useState } from "react";
 import { RewardPool } from "@/abi/L2/RewardPool";
-import { simulatedClaimRead } from "@/lib/claim-read";
+import { callClaimRead } from "@/lib/claim-read";
 import { SUPPORTED_L2_CHAIN_ID } from "@/utils/utils";
 import {
   useAccount,
@@ -13,7 +13,7 @@ import { validateAndParseAddress } from "starknet";
 
 import { StakingAddresses } from "@realms-world/constants";
 
-import { useSimulateTransactions } from "./useSimulateTransactions";
+import { useVeLordsClaimable } from "./use-velords-claimable";
 
 export default function useVeLordsClaims() {
   const { address } = useAccount();
@@ -47,18 +47,16 @@ export default function useVeLordsClaims() {
       : undefined;
   }, [parsedRecipient, rewardPool]);
 
-  // Simulate the claim rewards call to get the potential rewards amount.
+  // Read the claimable amount with a call of `claim`, which needs no connected account.
   const {
-    data: simulateData,
-    isError: isSimulateError,
-    isLoading: isSimulateLoading,
-  } = useSimulateTransactions({
-    calls: claimCall,
-  });
+    data: claimableResult,
+    isError: isClaimableError,
+    isLoading: isClaimableLoading,
+  } = useVeLordsClaimable(parsedRecipient);
 
   const lordsClaimable = useMemo(
-    () => simulatedClaimRead(simulateData, isSimulateError, isSimulateLoading),
-    [simulateData, isSimulateError, isSimulateLoading],
+    () => callClaimRead(claimableResult, isClaimableError, isClaimableLoading),
+    [claimableResult, isClaimableError, isClaimableLoading],
   );
 
   // Prepare the function to send the claim rewards transaction.
