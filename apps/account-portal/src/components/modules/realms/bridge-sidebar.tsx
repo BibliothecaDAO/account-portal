@@ -32,6 +32,7 @@ import { useAccount as useL1Account } from "wagmi";
 import { getBridgeButtonState } from "./bridge-action";
 import BridgeTransactionItems from "./bridge-tx-items";
 import BridgeTransactionHistorySkeleton from "./bridge-tx-skeleton";
+import { WithdrawalLookup } from "./withdrawal-lookup";
 
 interface BridgeSidebarProps {
   disabled: boolean;
@@ -299,15 +300,18 @@ const BridgeSidebar: React.FC<BridgeSidebarProps> = ({
       }
       showDeployHelp={showDeployHelp}
       history={
-        l1Address || l2Address ? (
-          <Suspense fallback={<BridgeTransactionHistorySkeleton />}>
-            <BridgeTransactionItems />
-          </Suspense>
-        ) : (
-          <p className="text-muted-foreground text-sm">
-            Connect a wallet to see your bridge history.
-          </p>
-        )
+        <>
+          <WithdrawalLookup />
+          {l1Address || l2Address ? (
+            <Suspense fallback={<BridgeTransactionHistorySkeleton />}>
+              <BridgeTransactionItems />
+            </Suspense>
+          ) : (
+            <p className="text-muted-foreground text-sm">
+              Connect a wallet to see your bridge history.
+            </p>
+          )}
+        </>
       }
     />
   );

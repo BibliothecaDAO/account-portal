@@ -16,7 +16,7 @@ vi.mock("@/lib/getBridgeTransactions", () => ({
 }));
 vi.mock("@/hooks/bridge/useWriteFinalizeWithdrawRealms", () => ({
   useWriteFinalizeWithdrawRealms: () => ({
-    writeAsync: vi.fn(),
+    withdraw: vi.fn(),
     isPending: false,
   }),
 }));

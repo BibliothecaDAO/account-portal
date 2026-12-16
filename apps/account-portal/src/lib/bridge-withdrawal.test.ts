@@ -1,6 +1,63 @@
 import { describe, expect, it } from "vitest";
 
-import { getBridgeWithdrawalMessage } from "./bridge-withdrawal";
+import {
+  getBridgeWithdrawalMessage,
+  getReceiptWithdrawals,
+} from "./bridge-withdrawal";
+
+describe("withdrawal recovery from the December 13 receipt (#419)", () => {
+  const message = {
+    from_address:
+      "0x13ae4e41ff29ee8311c84b024ac59a0c13f73fa1ba0cea02fbbf7880ec4835a",
+    to_address: "0xa425fa1678f7a5dafe775bea3f225c4129cdbd25",
+    payload: [
+      "0x3cc317ccfd5fbc8901b7dc9b7726ea83",
+      "0x6b0f37104185ada71abf5043507f972c",
+      "0x782ad0abd502d94e205a407aa8cd0dd024983799",
+      "0x2c2d509793bff9ffcdbebef4d556eb7c43f88a0cbb7225affdd5ac4ef62afac",
+      "0x2",
+      "0x41a",
+      "0x0",
+      "0xdf9",
+      "0x0",
+    ],
+  };
+  const receipt = { execution_status: "SUCCEEDED", messages_sent: [message] };
+
+  it("recovers the exact Ethereum claim and excludes unrelated messages", () => {
+    const requests = getReceiptWithdrawals("mainnet", {
+      ...receipt,
+      messages_sent: [
+        { ...message, from_address: "0x1" },
+        { ...message, to_address: "0x2" },
+        message,
+      ],
+    });
+    expect(requests).toHaveLength(1);
+    expect(requests[0].tokenIds).toEqual(["1050", "3577"]);
+    const claim = getBridgeWithdrawalMessage("mainnet", requests[0]);
+    expect(claim.payload).toEqual(message.payload.map(BigInt));
+    expect(claim.messageHash).toBe(
+      "0x90d43a021e7cd14b12813e63eebb7d74cb5dabdab35842bdba075f9211de274a",
+    );
+  });
+
+  it("rejects wrong-network, reverted and truncated withdrawals", () => {
+    expect(getReceiptWithdrawals("sepolia", receipt)).toEqual([]);
+    expect(
+      getReceiptWithdrawals("mainnet", {
+        ...receipt,
+        execution_status: "REVERTED",
+      }),
+    ).toEqual([]);
+    expect(() =>
+      getReceiptWithdrawals("mainnet", {
+        ...receipt,
+        messages_sent: [{ ...message, payload: message.payload.slice(0, -1) }],
+      }),
+    ).toThrow(/token count/);
+  });
+});
 
 describe("L2 to L1 bridge withdrawal message", () => {
   it("reproduces the claimable mainnet message submitted by the bridge", () => {
