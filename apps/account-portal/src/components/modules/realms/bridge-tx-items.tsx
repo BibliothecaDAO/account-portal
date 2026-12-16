@@ -2,7 +2,6 @@ import type {
   BridgeHistoryStatus,
   BridgeHistoryTransaction,
 } from "@/lib/bridge-history";
-import { StarknetMessaging as STARKNET_MESSAGING_ABI } from "@/abi/L1/StarknetMessaging";
 import {
   Accordion,
   AccordionContent,
@@ -11,6 +10,7 @@ import {
 } from "@/components/ui/accordion";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { useWithdrawalMessageCount } from "@/hooks/bridge/useWithdrawalMessageCount";
 import { useWriteFinalizeWithdrawRealms } from "@/hooks/bridge/useWriteFinalizeWithdrawRealms";
 import { useToast } from "@/hooks/use-toast";
 import { getBridgeEventExplorer } from "@/lib/bridge-history";
@@ -20,13 +20,11 @@ import { cn, shortenAddress } from "@/utils/utils";
 import { useAccount } from "@starknet-start/react";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { ArrowRight } from "lucide-react";
-import { useAccount as useL1Account, useReadContract } from "wagmi";
+import { useAccount as useL1Account } from "wagmi";
 
 import { getBridgeNetworkConfig } from "@realms-world/bridge";
 
 import { TransactionChains } from "./bridge-tx-chains";
-
-const CLAIMABILITY_POLL_INTERVAL_MS = 10_000;
 
 function CompleteWithdrawalAction({
   transaction,
@@ -41,28 +39,18 @@ function CompleteWithdrawalAction({
   historyStatus: BridgeHistoryStatus;
   hasCurrentHistory: boolean;
   isWithdrawPending: boolean;
-  onComplete: (transaction: BridgeHistoryTransaction) => Promise<void>;
+  onComplete: (message: ReturnType<typeof getBridgeWithdrawalMessage>) => void;
 }) {
   const message = getBridgeWithdrawalMessage(network, {
     reqHash: transaction.req_hash,
     ownerL1: transaction.owner_l1,
     ownerL2: transaction.owner_l2,
-    tokenIds: transaction.token_ids,
+    tokenIds: transaction.token_ids.map(BigInt),
   });
   const indexedAvailable = transaction.events.some(
     (event) => event.type === "withdraw_available_l1",
   );
-  const { data: messageCount } = useReadContract({
-    address: message.route.messagingAddress,
-    abi: STARKNET_MESSAGING_ABI,
-    functionName: "l2ToL1Messages",
-    args: [message.messageHash],
-    chainId: message.route.l1ChainId,
-    query: {
-      refetchInterval: CLAIMABILITY_POLL_INTERVAL_MS,
-      refetchIntervalInBackground: false,
-    },
-  });
+  const { data: messageCount } = useWithdrawalMessageCount(message);
   const hasOnchainResult = typeof messageCount === "bigint";
   const isClaimable = hasOnchainResult
     ? messageCount > 0n
@@ -74,9 +62,9 @@ function CompleteWithdrawalAction({
     <Button
       size="sm"
       variant="outline"
-      onClick={async (event) => {
+      onClick={(event) => {
         event.stopPropagation();
-        await onComplete(transaction);
+        onComplete(message);
       }}
       className="border-success z-20 mt-2 rounded"
       disabled={isWithdrawPending}
@@ -89,9 +77,6 @@ function CompleteWithdrawalAction({
 }
 
 const BridgeTransactionItems = () => {
-  const { writeAsync, isPending: isWithdrawPending } =
-    useWriteFinalizeWithdrawRealms();
-
   const { address: l1Address } = useL1Account();
   const { address: l2Address } = useAccount();
   const { toast } = useToast();
@@ -122,22 +107,13 @@ const BridgeTransactionItems = () => {
             ? "Bridge history may be delayed. Check the linked transactions for the latest status."
             : null;
 
-  const handleCompleteWithdraw = async (
-    transaction: BridgeHistoryTransaction,
-  ) => {
-    const hash = await writeAsync({
-      hash: transaction.req_hash,
-      l1Address: transaction.owner_l1,
-      l2Address: transaction.owner_l2,
-      tokenIds: transaction.token_ids.map((id) => BigInt(id)),
-    });
-    if (hash) {
+  const { withdraw, isPending: isWithdrawPending } =
+    useWriteFinalizeWithdrawRealms((hash) =>
       toast({
-        title: "Withdraw completed",
-        description: `Realms withdrawn to your Ethereum account at ${hash}`,
-      });
-    }
-  };
+        title: "Withdrawal submitted",
+        description: `Ethereum transaction: ${hash}`,
+      }),
+    );
   return (
     <div>
       {statusMessage && (
@@ -187,7 +163,7 @@ const BridgeTransactionItems = () => {
                         historyStatus={history?.status ?? "unavailable"}
                         hasCurrentHistory={hasCurrentHistory}
                         isWithdrawPending={isWithdrawPending}
-                        onComplete={handleCompleteWithdraw}
+                        onComplete={withdraw}
                       />
                     ) : (
                       <span className="text-muted-foreground">In Progress</span>
