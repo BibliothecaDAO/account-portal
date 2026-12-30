@@ -6,6 +6,7 @@ import rehypeSanitize from "rehype-sanitize";
 import remarkGfm from "remark-gfm";
 
 import Media from "../modules/realms/media";
+import { keepVeLordsCase } from "./keep-velords-case";
 
 interface MarkdownRendererProps {
   content: string;
@@ -28,17 +29,25 @@ export function MarkdownRenderer({
           return url;
         }}
         components={{
-          h1: ({ _node, ...props }) => (
-            <h1 className="realm-prose-h1" {...props} />
+          h1: ({ _node, children, ...props }) => (
+            <h1 className="realm-prose-h1" {...props}>
+              {keepVeLordsCase(children)}
+            </h1>
           ),
-          h2: ({ _node, ...props }) => (
-            <h2 className="realm-prose-h2 first:mt-0" {...props} />
+          h2: ({ _node, children, ...props }) => (
+            <h2 className="realm-prose-h2 first:mt-0" {...props}>
+              {keepVeLordsCase(children)}
+            </h2>
           ),
-          h3: ({ _node, ...props }) => (
-            <h3 className="realm-prose-h3" {...props} />
+          h3: ({ _node, children, ...props }) => (
+            <h3 className="realm-prose-h3" {...props}>
+              {keepVeLordsCase(children)}
+            </h3>
           ),
-          h4: ({ _node, ...props }) => (
-            <h4 className="realm-prose-h4" {...props} />
+          h4: ({ _node, children, ...props }) => (
+            <h4 className="realm-prose-h4" {...props}>
+              {keepVeLordsCase(children)}
+            </h4>
           ),
           p: ({ _node, ...props }) => (
             <p
