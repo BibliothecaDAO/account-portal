@@ -1,0 +1,1 @@
+function r(){const o=(()=>Promise.reject(new Error("Server functions are unavailable in Storybook")));return new Proxy(o,{get:(e,n)=>n in e?e[n]:()=>r()})}const t=()=>r(),c=()=>{};export{t as c,c as g};
