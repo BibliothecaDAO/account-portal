@@ -19,6 +19,8 @@ vi.mock("@tanstack/react-router", () => ({
 
 const html = (node: ReactNode) => renderToStaticMarkup(<>{node}</>);
 
+const ARRAY_TITLE = "PageHeader, array title with a null and a number";
+
 // Each case renders a title and says how many times the title appears in the markup.
 const cases: Record<string, [(t: string) => ReactNode, number]> = {
   CardTitle: [
@@ -33,10 +35,7 @@ const cases: Record<string, [(t: string) => ReactNode, number]> = {
   PageHeader: [(t) => <PageHeader title={t} />, 1],
   StatusState: [(t) => <StatusState eyebrow={t} title={t} />, 2],
   "PageHeader, fragment title": [(t) => <PageHeader title={<>{t}</>} />, 1],
-  "PageHeader, array title with a null and a number": [
-    (t) => <PageHeader title={[t, null, 0]} />,
-    1,
-  ],
+  [ARRAY_TITLE]: [(t) => <PageHeader title={[t, null, 0]} />, 1],
   DialogTitle: [
     (t) => (
       <Dialog>
@@ -116,7 +115,7 @@ describe("components that set capitals keep the lowercase ve of veLORDS and veLo
     ),
   );
 
-  it.each(rows)("%s: %s", (_name, title, render, copies) => {
+  it.each(rows)("%s: %s", (name, title, render, copies) => {
     const markup = html(render(title));
     const word = title.slice(2, 7);
     const wrapped = `<span class="normal-case">ve</span>${word}`;
@@ -124,9 +123,11 @@ describe("components that set capitals keep the lowercase ve of veLORDS and veLo
     // so a flex gap cannot come between them.
     expect(markup.split(`<span>${wrapped}`).length - 1).toBe(copies);
     expect(markup.replaceAll(wrapped, "")).not.toContain(`ve${word}`);
-    // What a reader gets is the text as written.
-    const text = markup.replace(/<[^>]+>/g, "").replace(/\s+/g, "");
-    expect(text.includes(title.replace(/\s+/g, ""))).toBe(true);
+    // What a reader gets is the text as written, exactly: no letter or word added or lost.
+    // Markdown puts a newline between headings; spaces stay.
+    const text = markup.replace(/<[^>]+>/g, "").replaceAll("\n", "");
+    const extra = name === ARRAY_TITLE ? "0" : "";
+    expect(text).toBe(title.repeat(copies) + extra);
   });
 
   it("wraps only the brand word", () => {
