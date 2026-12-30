@@ -20,7 +20,7 @@ export interface SectionCardProps {
   contentClassName?: string;
 }
 
-/** A titled page section built on Card: brass IM Fell title, optional action and footer. */
+/** A titled page section built on Card: brass Realms Letterpress SC title, optional action and footer. */
 export function SectionCard({
   title,
   description,
