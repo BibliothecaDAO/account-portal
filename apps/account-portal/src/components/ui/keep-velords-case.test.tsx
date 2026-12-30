@@ -19,6 +19,14 @@ vi.mock("@tanstack/react-router", () => ({
 
 const html = (node: ReactNode) => renderToStaticMarkup(<>{node}</>);
 
+// The text a reader gets from server-rendered markup: what follows each tag's closing ">".
+// The renderer escapes "<" and ">" in text and attributes, so every "<" starts a tag.
+const textOf = (markup: string) =>
+  markup
+    .split("<")
+    .map((piece) => piece.slice(piece.indexOf(">") + 1))
+    .join("");
+
 const ARRAY_TITLE = "PageHeader, array title with a null and a number";
 
 // Each case renders a title and says how many times the title appears in the markup.
@@ -125,7 +133,7 @@ describe("components that set capitals keep the lowercase ve of veLORDS and veLo
     expect(markup.replaceAll(wrapped, "")).not.toContain(`ve${word}`);
     // What a reader gets is the text as written, exactly: no letter or word added or lost.
     // Markdown puts a newline between headings; spaces stay.
-    const text = markup.replace(/<[^>]+>/g, "").replaceAll("\n", "");
+    const text = textOf(markup).replaceAll("\n", "");
     const extra = name === ARRAY_TITLE ? "0" : "";
     expect(text).toBe(title.repeat(copies) + extra);
   });
