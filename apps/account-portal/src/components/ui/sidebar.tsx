@@ -11,6 +11,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { keepVeLordsCase } from "@/components/ui/keep-velords-case";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/utils/utils";
 import { Slot } from "@radix-ui/react-slot";
@@ -437,7 +438,7 @@ SidebarGroup.displayName = "SidebarGroup";
 const SidebarGroupLabel = React.forwardRef<
   HTMLDivElement,
   React.ComponentProps<"div"> & { asChild?: boolean }
->(({ className, asChild = false, ...props }, ref) => {
+>(({ className, asChild = false, children, ...props }, ref) => {
   const Comp = asChild ? Slot : "div";
 
   return (
@@ -450,7 +451,9 @@ const SidebarGroupLabel = React.forwardRef<
         className,
       )}
       {...props}
-    />
+    >
+      {keepVeLordsCase(children)}
+    </Comp>
   );
 });
 SidebarGroupLabel.displayName = "SidebarGroupLabel";

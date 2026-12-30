@@ -6,7 +6,64 @@ import rehypeSanitize from "rehype-sanitize";
 import remarkGfm from "remark-gfm";
 
 import Media from "../modules/realms/media";
-import { keepVeLordsCase } from "./keep-velords-case";
+import { splitVeLords } from "./keep-velords-case";
+
+interface HastNode {
+  type: string;
+  tagName?: string;
+  value?: string;
+  properties?: Record<string, unknown>;
+  children?: HastNode[];
+}
+
+const HEADINGS = new Set(["h1", "h2", "h3", "h4"]);
+
+function keepVeLordsInHeading(node: HastNode): void {
+  if (!node.children) return;
+  node.children = node.children.map((child) => {
+    if (child.type === "element") {
+      keepVeLordsInHeading(child);
+      return child;
+    }
+    const parts =
+      child.type === "text" ? splitVeLords(child.value ?? "") : null;
+    if (!parts) return child;
+    return {
+      type: "element",
+      tagName: "span",
+      properties: {},
+      children: parts.flatMap((part, index): HastNode[] => {
+        if (part === "") return [];
+        const text: HastNode = { type: "text", value: part };
+        return index % 2 === 1
+          ? [
+              {
+                type: "element",
+                tagName: "span",
+                properties: { className: ["normal-case"] },
+                children: [text],
+              },
+            ]
+          : [text];
+      }),
+    };
+  });
+}
+
+// Runs after sanitising, on the parsed tree, so a link or inline code inside a heading
+// is covered too: the capitals components below never see the words as plain text.
+function rehypeKeepVeLordsCase() {
+  return (tree: HastNode) => {
+    const visit = (node: HastNode) => {
+      if (node.type === "element" && HEADINGS.has(node.tagName ?? "")) {
+        keepVeLordsInHeading(node);
+        return;
+      }
+      node.children?.forEach(visit);
+    };
+    visit(tree);
+  };
+}
 
 interface MarkdownRendererProps {
   content: string;
@@ -21,7 +78,7 @@ export function MarkdownRenderer({
     <div className={className}>
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
-        rehypePlugins={[rehypeRaw, rehypeSanitize]}
+        rehypePlugins={[rehypeRaw, rehypeSanitize, rehypeKeepVeLordsCase]}
         urlTransform={(url) => {
           if (url.startsWith("ipfs://")) {
             return url.replace("ipfs://", env.VITE_PUBLIC_IPFS_GATEWAY ?? "");
@@ -29,25 +86,17 @@ export function MarkdownRenderer({
           return url;
         }}
         components={{
-          h1: ({ _node, children, ...props }) => (
-            <h1 className="realm-prose-h1" {...props}>
-              {keepVeLordsCase(children)}
-            </h1>
+          h1: ({ _node, ...props }) => (
+            <h1 className="realm-prose-h1" {...props} />
           ),
-          h2: ({ _node, children, ...props }) => (
-            <h2 className="realm-prose-h2 first:mt-0" {...props}>
-              {keepVeLordsCase(children)}
-            </h2>
+          h2: ({ _node, ...props }) => (
+            <h2 className="realm-prose-h2 first:mt-0" {...props} />
           ),
-          h3: ({ _node, children, ...props }) => (
-            <h3 className="realm-prose-h3" {...props}>
-              {keepVeLordsCase(children)}
-            </h3>
+          h3: ({ _node, ...props }) => (
+            <h3 className="realm-prose-h3" {...props} />
           ),
-          h4: ({ _node, children, ...props }) => (
-            <h4 className="realm-prose-h4" {...props}>
-              {keepVeLordsCase(children)}
-            </h4>
+          h4: ({ _node, ...props }) => (
+            <h4 className="realm-prose-h4" {...props} />
           ),
           p: ({ _node, ...props }) => (
             <p

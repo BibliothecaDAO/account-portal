@@ -4,6 +4,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog"
 
 import { cn } from "@/utils/utils"
 import { Button } from "@/components/ui/button"
+import { keepVeLordsCase } from "@/components/ui/keep-velords-case"
 
 function Dialog({
   ...props
@@ -118,6 +119,7 @@ function DialogFooter({
 
 function DialogTitle({
   className,
+  children,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Title>) {
   return (
@@ -125,7 +127,9 @@ function DialogTitle({
       data-slot="dialog-title"
       className={cn("text-lg leading-none font-semibold", className)}
       {...props}
-    />
+    >
+      {keepVeLordsCase(children)}
+    </DialogPrimitive.Title>
   )
 }
 

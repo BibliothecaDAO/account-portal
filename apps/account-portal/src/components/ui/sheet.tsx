@@ -3,6 +3,7 @@ import { XIcon } from "lucide-react"
 import * as SheetPrimitive from "@radix-ui/react-dialog"
 
 import { cn } from "@/utils/utils"
+import { keepVeLordsCase } from "@/components/ui/keep-velords-case"
 
 function Sheet({ ...props }: React.ComponentProps<typeof SheetPrimitive.Root>) {
   return <SheetPrimitive.Root data-slot="sheet" {...props} />
@@ -105,6 +106,7 @@ function SheetFooter({ className, ...props }: React.ComponentProps<"div">) {
 
 function SheetTitle({
   className,
+  children,
   ...props
 }: React.ComponentProps<typeof SheetPrimitive.Title>) {
   return (
@@ -112,7 +114,9 @@ function SheetTitle({
       data-slot="sheet-title"
       className={cn("text-foreground font-semibold", className)}
       {...props}
-    />
+    >
+      {keepVeLordsCase(children)}
+    </SheetPrimitive.Title>
   )
 }
 
