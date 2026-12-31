@@ -15,7 +15,7 @@
 [Realms.World](https://realms.world) is the central hub for the Realms Autonomous World, offering a comprehensive marketplace NFTs on Ethereum and Starknet. Features include:
 
 - Realms Bridge (Ethereum <> Starknet)
-- Realms rewards and VeLords functionality
+- Realms rewards and veLORDS functionality
 - Governance (delegation and voting)
 
 ### Contributing

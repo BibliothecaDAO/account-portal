@@ -41,7 +41,7 @@ export function VelordsRewardsView({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>veLords rewards</CardTitle>
+        <CardTitle>veLORDS rewards</CardTitle>
       </CardHeader>
       <CardContent>
         <div className="flex flex-col gap-4">
@@ -88,7 +88,7 @@ export function VelordsRewardsView({
       </CardContent>
       <CardFooter className="text-muted-foreground flex-col gap-2 text-xs">
         <div className="flex items-center gap-2">
-          veLords rewards are distributed at weekly epochs
+          veLORDS rewards are distributed at weekly epochs
         </div>
       </CardFooter>
     </Card>

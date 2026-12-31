@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { parseEther } from "viem";
 
+import { textOf } from "@/lib/markup-text.fixtures";
 import { evidenceRewards, poolWeek, rolloverRewards } from "@/lib/velords-pool.fixtures";
 import type { PoolRewards } from "@/lib/velords-pool";
 
@@ -104,7 +105,7 @@ const group = (html: string, label: string) => {
 };
 /** Both tile groups, as one string. */
 const metrics = (html: string) =>
-  group(html, "veLords staking totals") + group(html, "veLords rewards");
+  group(html, "veLORDS staking totals") + group(html, "veLORDS rewards");
 const tileLabels = (section: string) =>
   [...section.matchAll(/<p class="realm-label">([^<]+)<\/p>/g)].map((m) => m[1]);
 const skeletons = (html: string) => html.split('data-slot="skeleton"').length - 1;
@@ -130,7 +131,15 @@ beforeEach(() => {
   mocks.lock = ready({ weekly: lockWeekly });
 });
 
-describe("veLords views", () => {
+describe("the page heading", () => {
+  it("reads exactly veLORDS", async () => {
+    const headings = [...(await renderPage()).matchAll(/<h1[^>]*>(.*?)<\/h1>/gs)];
+
+    expect(headings.map((heading) => textOf(heading[1] ?? ""))).toEqual(["veLORDS"]);
+  });
+});
+
+describe("veLORDS views", () => {
   it.each(["overview", "sources", "locks", "breakdown", "nonsense", undefined])(
     "lands ?view=%s on Breakdown",
     (view) => {
@@ -155,7 +164,7 @@ describe("veLords views", () => {
   });
 });
 
-describe("veLords tiles", () => {
+describe("veLORDS tiles", () => {
   it("wait for the pool, not for the contract reads, and read '—' when it fails", async () => {
     mocks.pool = { isLoading: true };
     expect(skeletons(metrics(await renderPage()))).toBe(7);
@@ -183,7 +192,7 @@ describe("veLords tiles", () => {
   });
 
   it("give the three reward tiles one format, a decimal each, and the APY its two", async () => {
-    const html = group(await renderPage(), "veLords rewards");
+    const html = group(await renderPage(), "veLORDS rewards");
 
     expect(html).toContain(">2,186.3<");
     expect(html).toContain(">3,361.1<");
@@ -194,12 +203,12 @@ describe("veLords tiles", () => {
   it("group the staking totals apart from the four reward tiles, in order", async () => {
     const html = await renderPage();
 
-    expect(tileLabels(group(html, "veLords staking totals"))).toEqual([
+    expect(tileLabels(group(html, "veLORDS staking totals"))).toEqual([
       "Voting power",
       "LORDS locked",
       "TVL",
     ]);
-    expect(tileLabels(group(html, "veLords rewards"))).toEqual([
+    expect(tileLabels(group(html, "veLORDS rewards"))).toEqual([
       "Rewards · Last Week (LORDS)",
       "Rewards · Last 4 Weeks (LORDS)",
       "Current Week",
@@ -209,8 +218,8 @@ describe("veLords tiles", () => {
 
   it("lay out neither group with a tile alone beside an empty cell", async () => {
     const html = await renderPage();
-    const totals = group(html, "veLords staking totals");
-    const rewards = group(html, "veLords rewards");
+    const totals = group(html, "veLORDS staking totals");
+    const rewards = group(html, "veLORDS rewards");
 
     // Totals: two columns, TVL across the row, until three fit in one row.
     expect(totals).toContain("grid-cols-2 @md:grid-cols-3");
@@ -277,7 +286,7 @@ describe("veLords tiles", () => {
     });
     const html = metrics(await renderPage());
 
-    expect(html).toContain("No veLords supply in Nov 5 – Nov 12, so no APY.");
+    expect(html).toContain("No veLORDS supply in Nov 5 – Nov 12, so no APY.");
     expect(html).toContain(">100<");
   });
 

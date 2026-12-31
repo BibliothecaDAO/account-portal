@@ -78,9 +78,9 @@ export const Route = createFileRoute("/velords/")({
   head: () => ({
     meta: [
       ...seo({
-        title: "Realms.World | veLords Dashboard",
+        title: "Realms.World | veLORDS Dashboard",
         description:
-          "Track veLords rewards, lock activity, and your staking position.",
+          "Track veLORDS rewards, lock activity, and your staking position.",
       }),
     ],
   }),
@@ -177,7 +177,7 @@ function RouteComponent() {
   const handleCopyLink = async () => {
     try {
       await navigator.clipboard.writeText(window.location.href);
-      toast({ description: "veLords dashboard link copied." });
+      toast({ description: "veLORDS dashboard link copied." });
     } catch {
       toast({
         variant: "destructive",
@@ -198,7 +198,7 @@ function RouteComponent() {
 
     try {
       await navigator.clipboard.writeText(summary);
-      toast({ description: "veLords summary copied." });
+      toast({ description: "veLORDS summary copied." });
     } catch {
       toast({
         variant: "destructive",
@@ -210,7 +210,7 @@ function RouteComponent() {
   return (
     <PageContainer>
       <PageHeader
-        title="veLords"
+        title="veLORDS"
         description="Stake $LORDS for voting power and a share of weekly protocol rewards."
         actions={
           <>
@@ -226,7 +226,7 @@ function RouteComponent() {
         }
       />
 
-      <VelordsStats label="veLords staking totals" group="totals">
+      <VelordsStats label="veLORDS staking totals" group="totals">
         <MetricCard
           compact
           label="Voting power"
@@ -245,7 +245,7 @@ function RouteComponent() {
         />
       </VelordsStats>
 
-      <VelordsStats label="veLords rewards" group="rewards">
+      <VelordsStats label="veLORDS rewards" group="rewards">
         <MetricCard
           compact
           label="Rewards · Last Week (LORDS)"

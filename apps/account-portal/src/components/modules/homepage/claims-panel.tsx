@@ -103,7 +103,7 @@ export function ClaimsPanel({
       />
       <ClaimRow
         to="/velords"
-        title="veLords rewards"
+        title="veLORDS rewards"
         description="Staking rewards from your lock"
         claimable={veLordsClaimable}
         isClaiming={isClaimingVeLords}

@@ -10,6 +10,7 @@ import { MarkdownRenderer } from "@/components/ui/markdown-renderer";
 import { SectionCard } from "@/components/ui/section-card";
 import { Sheet, SheetTitle } from "@/components/ui/sheet";
 import { SidebarGroupLabel } from "@/components/ui/sidebar";
+import { textOf } from "@/lib/markup-text.fixtures";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
@@ -18,14 +19,6 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 
 const html = (node: ReactNode) => renderToStaticMarkup(<>{node}</>);
-
-// The text a reader gets from server-rendered markup: what follows each tag's closing ">".
-// The renderer escapes "<" and ">" in text and attributes, so every "<" starts a tag.
-const textOf = (markup: string) =>
-  markup
-    .split("<")
-    .map((piece) => piece.slice(piece.indexOf(">") + 1))
-    .join("");
 
 const ARRAY_TITLE = "PageHeader, array title with a null and a number";
 

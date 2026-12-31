@@ -45,7 +45,7 @@ export function LoginCardView({ action }: { action: ReactNode }) {
           />
           <FeatureItem
             title="Claim LORDS"
-            description="Collect Realm emissions and veLords rewards"
+            description="Collect Realm emissions and veLORDS rewards"
           />
           <FeatureItem
             title="Stake LORDS"

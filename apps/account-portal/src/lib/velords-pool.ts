@@ -170,7 +170,7 @@ export function trailingApyHint(
   apy: TrailingApy,
 ): string | undefined {
   if (apy.status === "no-supply") {
-    return `No veLords supply in ${apy.range}, so no APY.`;
+    return `No veLORDS supply in ${apy.range}, so no APY.`;
   }
   if (apy.status === "supply-not-recorded") {
     return `Supply not recorded yet for ${apy.range}.`;

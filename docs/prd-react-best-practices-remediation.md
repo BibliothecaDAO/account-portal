@@ -11,7 +11,7 @@
 - Target Release Window: February 12, 2026 to March 20, 2026
 
 ## 1. Executive Summary
-The Account Portal has grown quickly across wallet integrations, governance views, bridge flows, and veLords dashboards. A deep React-focused review identified critical issues in query architecture, data-fetching flow, runtime safety, and bundle strategy.
+The Account Portal has grown quickly across wallet integrations, governance views, bridge flows, and veLORDS dashboards. A deep React-focused review identified critical issues in query architecture, data-fetching flow, runtime safety, and bundle strategy.
 
 This initiative hardens the frontend platform so feature teams can ship faster with lower regression risk and better user performance. The work is primarily technical product debt with direct user impact on reliability, navigation speed, and UI responsiveness.
 
@@ -41,7 +41,7 @@ Without a structured remediation plan, new product development will continue to 
 - `Stability`: no Sev-1 frontend incident for 30 days after rollout.
 
 ## 4. Non-Goals
-- No feature redesign of governance, bridge, or veLords product UX.
+- No feature redesign of governance, bridge, or veLORDS product UX.
 - No visual overhaul of component library or design system.
 - No migration away from TanStack Router/React Query/Starknet stack.
 - No backend schema redesign unless blocking critical frontend correctness.

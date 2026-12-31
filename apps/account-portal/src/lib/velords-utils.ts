@@ -160,7 +160,7 @@ export function buildVelordsSummary({
   const withUnit = (value: string | undefined, unit: string) =>
     value && value !== UNKNOWN_VALUE ? `${value}${unit}` : UNKNOWN_VALUE;
   return [
-    "veLords Dashboard",
+    "veLORDS Dashboard",
     `TVL: ${tvl ?? UNKNOWN_VALUE}`,
     `Locked: ${withUnit(lordsLocked, " LORDS")}`,
     `Rewards, 4 final weeks${rewardsRange ? ` (${rewardsRange})` : ""}: ${withUnit(rewards4Weeks, " LORDS")}`,

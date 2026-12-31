@@ -149,7 +149,7 @@ describe("ClaimsPanel", () => {
 
   it.each([
     ["Realms", { realmsClaimable: { status: "unknown" } }],
-    ["veLords", { realmsClaimable: read(0n), veLordsClaimable: { status: "unknown" } }],
+    ["veLORDS", { realmsClaimable: read(0n), veLordsClaimable: { status: "unknown" } }],
   ] as const)("does not call a %s balance not read yet empty", (_, reads) => {
     const html = renderToStaticMarkup(<ClaimsPanel {...props} {...reads} />);
     expect(html).toContain(">—<");
@@ -160,7 +160,7 @@ describe("ClaimsPanel", () => {
 
   it.each([
     ["Realms", { realmsClaimable: { status: "reading" } }],
-    ["veLords", { realmsClaimable: read(0n), veLordsClaimable: { status: "reading" } }],
+    ["veLORDS", { realmsClaimable: read(0n), veLordsClaimable: { status: "reading" } }],
   ] as const)("shows a %s balance still reading as reading, never as 0 or empty", (_, reads) => {
     const html = renderToStaticMarkup(<ClaimsPanel {...props} {...reads} />);
     expect(html).toContain(">…<");
@@ -172,7 +172,7 @@ describe("ClaimsPanel", () => {
 
   it.each([
     ["Realms", { realmsClaimable: { status: "failed" } }],
-    ["veLords", { realmsClaimable: read(0n), veLordsClaimable: { status: "failed" } }],
+    ["veLORDS", { realmsClaimable: read(0n), veLordsClaimable: { status: "failed" } }],
   ] as const)("says a failed %s read could not be read, and offers no claim", (_, reads) => {
     const html = renderToStaticMarkup(<ClaimsPanel {...props} {...reads} />);
     expect(html).toContain("Could not be read");

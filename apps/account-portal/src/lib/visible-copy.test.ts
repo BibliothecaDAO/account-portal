@@ -29,14 +29,14 @@ function findInCopy(pattern: RegExp): string[] {
 
 /**
  * A string that is a slug, a key or a path rather than a label: all lowercase, so a label that
- * only starts lowercase ("veLORDS") is still copy.
+ * only starts lowercase ("veLords") is still copy.
  */
 export const isIdentifierLike = (literal: string) =>
   /^["'`]@?[a-z][a-z0-9_./-]*["'`]$|^["'`][^\s"'`]*\/[^\s"'`]*["'`]$/.test(literal);
 
-/** Only what a person can read: quoted strings and JSX text, so identifiers keep their names. */
+/** Only what a person can read: quoted strings and JSX text, wrapped lines included, so identifiers keep their names. */
 function findInStrings(pattern: RegExp): string[] {
-  const text = /"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`|>[^<>{}\n]+</g;
+  const text = /"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`|>[^<>{}]+</g;
   return listCopySources(srcDir).flatMap((file) => {
     const copy = readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\/|(?<![:"'`])\/\/.*$/gm, "");
     return (copy.match(text) ?? [])
@@ -44,6 +44,9 @@ function findInStrings(pattern: RegExp): string[] {
       .map((literal) => `${relative(srcDir, file)}: ${literal}`);
   });
 }
+
+/** Every wrong way to write veLORDS. `_` counts as a letter here, so constants such as VELORDS_BURNER pass. */
+const misspelledVeLords = /\b(?:veLords|VeLords|Velords|VeLORDS|VELORDS)\b/;
 
 describe("visible copy", () => {
   it("uses American spelling", () => {
@@ -54,8 +57,8 @@ describe("visible copy", () => {
     expect(findInCopy(lowercaseRealm)).toEqual([]);
   });
 
-  it("writes veLords, not VeLords or veLORDS", () => {
-    expect(findInStrings(/\b(?:VeLords|veLORDS|Velords)\b/)).toEqual([]);
+  it("writes veLORDS, not veLords, VeLords or VELORDS", () => {
+    expect(findInStrings(misspelledVeLords)).toEqual([]);
   });
 
   it("calls X by its name", () => {
@@ -78,10 +81,18 @@ describe("the copy guard's exclusions", () => {
     }
   });
 
-  it("do not skip a standalone label that only starts lowercase, so veLORDS and Github fail the guard", () => {
+  it("do not skip a standalone label that only starts lowercase, so veLords and Github fail the guard", () => {
     for (const literal of ['"veLORDS"', '"veLords"', '"Github"', '"VeLords"']) {
       expect(isIdentifierLike(literal), literal).toBe(false);
     }
-    expect(/\b(?:VeLords|veLORDS|Velords)\b/.test('"veLORDS"')).toBe(true);
+  });
+
+  it("tell a misspelled veLORDS from the right name and from constant names", () => {
+    for (const literal of ['"veLords"', '"VeLords"', '"Velords"', '"VeLORDS"', '"VELORDS"', ">Stake VELORDS<"]) {
+      expect(misspelledVeLords.test(literal), literal).toBe(true);
+    }
+    for (const literal of ['"veLORDS"', '"VELORDS_BURNER"']) {
+      expect(misspelledVeLords.test(literal), literal).toBe(false);
+    }
   });
 });

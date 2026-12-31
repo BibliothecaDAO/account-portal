@@ -114,7 +114,7 @@ describe("trailing APY edge cases", () => {
     const apy = trailingApy(weeks);
 
     expect(apy).toEqual({ status: "no-supply", range: "Nov 5 – Nov 12" });
-    expect(trailingApyHint(weeks, apy)).toBe("No veLords supply in Nov 5 – Nov 12, so no APY.");
+    expect(trailingApyHint(weeks, apy)).toBe("No veLORDS supply in Nov 5 – Nov 12, so no APY.");
   });
 
   it("is unknown, with its own words, when a week's supply is not recorded yet", () => {
@@ -136,7 +136,7 @@ describe("trailing APY edge cases", () => {
     const apy = trailingApy(weeks);
 
     expect(apy).toEqual({ status: "no-supply", range: "Nov 5 – Dec 3" });
-    expect(trailingApyHint(weeks, apy)).toBe("No veLords supply in Nov 5 – Dec 3, so no APY.");
+    expect(trailingApyHint(weeks, apy)).toBe("No veLORDS supply in Nov 5 – Dec 3, so no APY.");
   });
 
   it("is unknown when the supply is all 0 and the allocation is not", () => {
@@ -149,7 +149,7 @@ describe("trailing APY edge cases", () => {
 describe("personalRewards", () => {
   const supply = wei("16673638");
 
-  it("gives ~0.13 LORDS for 1,000 veLords against the latest final week", () => {
+  it("gives ~0.13 LORDS for 1,000 veLORDS against the latest final week", () => {
     expect(personalRewards(evidence, wei("1000"), supply)).toEqual({
       value: "~0.13 LORDS",
       range: "Nov 26 – Dec 3",
@@ -161,7 +161,7 @@ describe("personalRewards", () => {
     expect(personalRewards(evidence, wei("0.001"), supply).value).toBe("<0.01 LORDS");
   });
 
-  it("says 0 LORDS when the week allocated nothing and the wallet holds veLords", () => {
+  it("says 0 LORDS when the week allocated nothing and the wallet holds veLORDS", () => {
     const empty = [week("2026-11-19T00:00:00Z", "0", "16855788.9")];
     expect(personalRewards(empty, wei("1000"), supply).value).toBe("0 LORDS");
   });

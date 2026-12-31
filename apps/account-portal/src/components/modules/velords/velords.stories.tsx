@@ -154,12 +154,12 @@ function Stats({
   const pool = (value: string | undefined) => v(readFailed ? undefined : value);
   return (
     <div className="flex flex-col gap-6">
-    <VelordsStats label="veLords staking totals" group="totals">
+    <VelordsStats label="veLORDS staking totals" group="totals">
       <MetricCard compact label="Voting power" value={read("13,600,000")} />
       <MetricCard compact label="LORDS locked" value={read("21,400,000")} />
       <MetricCard compact label="TVL" value={v(tvl)} className={TOTALS_LAST_TILE} />
     </VelordsStats>
-    <VelordsStats label="veLords rewards" group="rewards">
+    <VelordsStats label="veLORDS rewards" group="rewards">
       <MetricCard
         compact
         label="Rewards · Last Week (LORDS)"
@@ -670,7 +670,7 @@ export const FullPage: Story = {
   render: () => (
     <PageContainer>
       <PageHeader
-        title="veLords"
+        title="veLORDS"
         description="Stake $LORDS for voting power and a share of weekly protocol rewards."
         actions={
           <>

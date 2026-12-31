@@ -142,7 +142,7 @@ export function StakeLordsView({
           <div className="flex flex-wrap gap-2 [&>button]:flex-1">{actions}</div>
           <div className="text-muted-foreground space-y-2 text-sm">
             <p>
-              veLords earn a share of $LORDS fees from ecosystem games and
+              veLORDS earn a share of $LORDS fees from ecosystem games and
               marketplaces. One lock per wallet.
             </p>
             <p>

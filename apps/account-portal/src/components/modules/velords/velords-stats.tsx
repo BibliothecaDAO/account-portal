@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 
 /**
- * A group of veLords MetricCard tiles, laid out by what the page container holds (the side panel
+ * A group of veLORDS MetricCard tiles, laid out by what the page container holds (the side panel
  * takes 256px of the viewport). Both groups are two columns on a narrow container. The staking
  * totals are three tiles, so on a narrow container the last one (`TOTALS_LAST_TILE`) takes the
  * whole row, and from `@md` the three share one. The four reward tiles are 2 × 2, then one row of

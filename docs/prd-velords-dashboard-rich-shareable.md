@@ -1,7 +1,7 @@
 # Product Requirements Document (PRD)
 
 ## Initiative
-`veLords Dashboard Enrichment and Shareability`
+`veLORDS Dashboard Enrichment and Shareability`
 
 ## Document Control
 - Status: Execution-ready
@@ -20,13 +20,13 @@ This PRD defines an execution-ready plan to:
 - increase analytics depth,
 - preserve and improve data trust,
 - add deterministic URL-based share states,
-- and ship a more communicative veLords surface for users and external sharing.
+- and ship a more communicative veLORDS surface for users and external sharing.
 
 ## 2. Problem Statement
 The current implementation has these core product gaps:
 
 1. Insight depth is limited to a small KPI set plus one chart.
-2. Users cannot quickly answer "how is veLords doing right now" and "what is my position."
+2. Users cannot quickly answer "how is veLORDS doing right now" and "what is my position."
 3. Views are not reliably sharable because dashboard state is not URL-driven.
 4. Precision-risky indexer writes (`Number(...)`) are a blocker for trusted expanded analytics.
 5. Existing indexed tables and contract reads are under-leveraged.
@@ -34,7 +34,7 @@ The current implementation has these core product gaps:
 ## 3. Goals
 
 ### 3.1 Primary Goals
-- Deliver a rich veLords dashboard using available data first.
+- Deliver a rich veLORDS dashboard using available data first.
 - Make dashboard views durable and sharable via canonical URL search state.
 - Preserve numerical correctness across indexer, API, and UI paths.
 - Keep implementation aligned with existing TanStack Router + React Query architecture.
@@ -44,7 +44,7 @@ The current implementation has these core product gaps:
 - `Traffic`: +20% increase in weekly unique visitors to `/velords`.
 - `Action rate`: +10% increase in stake and/or claim initiation from `/velords`.
 - `Shareability`: >=20% of `/velords` sessions contain non-default search params.
-- `Reliability`: 0 Sev-1/Sev-2 incidents related to veLords dashboard data correctness.
+- `Reliability`: 0 Sev-1/Sev-2 incidents related to veLORDS dashboard data correctness.
 
 ### 3.3 Guardrail Metrics
 - p75 route data-ready time regression must remain within +10% max.
@@ -66,7 +66,7 @@ The current implementation has these core product gaps:
 ## 6. Current State Summary
 
 ### 6.1 Existing UI
-- veLords route with:
+- veLORDS route with:
   - summary cards,
   - rewards chart,
   - stake module,
@@ -75,7 +75,7 @@ The current implementation has these core product gaps:
 ### 6.2 Available Data Inputs
 - Onchain reads:
   - total veLORDS supply,
-  - LORDS locked in veLords,
+  - LORDS locked in veLORDS,
   - user veLORDS balance,
   - user lock data,
   - simulated claimable rewards.
@@ -93,12 +93,12 @@ The current implementation has these core product gaps:
 ## 7. Product Scope
 
 ### 7.1 In Scope (MVP)
-- Precision hardening for veLords-related amount writes in indexers.
+- Precision hardening for veLORDS-related amount writes in indexers.
 - New analytics server functions for overview, trends, and breakdowns.
 - Expanded dashboard modules and richer KPI set.
 - URL-driven state for period/view/source.
 - Copy-link and copy-summary user actions.
-- veLords-specific meta tags and static share image wiring.
+- veLORDS-specific meta tags and static share image wiring.
 
 ### 7.2 Out of Scope (MVP)
 - New indexer pipelines for additional event types beyond existing outputs.
@@ -142,7 +142,7 @@ The current implementation has these core product gaps:
   - `source`: optional normalized address. It filters only the burn-only views (Breakdown, Source Share, Source Concentration); the chart, the tiles and the other Trends cards show all pool rewards.
 - `FR-SH-2`: Copy link action must copy canonical URL with active search state.
 - `FR-SH-3`: Copy summary action must copy text summary reflecting current state.
-- `FR-SH-4`: Route metadata must be veLords-specific for title/description/image.
+- `FR-SH-4`: Route metadata must be veLORDS-specific for title/description/image.
 
 ### 8.4 Data/API
 - `FR-DL-1`: Introduce aggregate server functions with strict `zod` validation.
@@ -170,7 +170,7 @@ The current implementation has these core product gaps:
 - Provide clear empty/error states.
 
 ### 10.3 Share Summary Template
-`veLords Dashboard | TVL: ${tvl} | Locked: {locked} LORDS | Rewards, 4 final weeks ({first week start} to {last week end}): {rewards4Weeks} LORDS | APY, same 4 weeks: {apy}% | Updated: {date}`
+`veLORDS Dashboard | TVL: ${tvl} | Locked: {locked} LORDS | Rewards, 4 final weeks ({first week start} to {last week end}): {rewards4Weeks} LORDS | APY, same 4 weeks: {apy}% | Updated: {date}`
 
 An unknown figure reads `—`. With fewer than four final weeks the range is dropped and both figures read `—`.
 
@@ -328,7 +328,7 @@ All formula implementations must be shared between KPI and chart usage paths.
 - Mitigation: canonicalizer normalizes params and preserves backwards compatibility.
 
 ## 17. Dependencies
-- veLords indexer health and table freshness.
+- veLORDS indexer health and table freshness.
 - Engineering bandwidth across frontend and data.
 - Product signoff on KPI wording and share-summary template.
 - QA bandwidth for wallet and route-state matrix.
@@ -342,7 +342,7 @@ All formula implementations must be shared between KPI and chart usage paths.
 
 ## 19. Implementation Backlog (Execution Order)
 
-- `P0` Precision hardening in veLords-related indexers.
+- `P0` Precision hardening in veLORDS-related indexers.
 - `P0` Build shared metrics utility with test fixtures.
 - `P0` Add aggregate server functions + query options.
 - `P1` Add route search schema/state handling.

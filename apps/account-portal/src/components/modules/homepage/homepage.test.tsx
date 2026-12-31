@@ -234,7 +234,7 @@ describe("Homepage claims", () => {
       cached: (amount: bigint) => amount,
     },
     {
-      title: "veLords rewards",
+      title: "veLORDS rewards",
       set: (r: Read) => (mocks.veLordsClaim = r),
       cached: simulation,
     },

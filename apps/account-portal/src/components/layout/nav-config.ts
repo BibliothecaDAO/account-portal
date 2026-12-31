@@ -40,7 +40,7 @@ export const navGroups: NavGroup[] = [
           { title: "Claims", url: "/realms/claims" },
         ],
       },
-      { title: "veLords", url: "/velords", icon: Banknote },
+      { title: "veLORDS", url: "/velords", icon: Banknote },
       {
         title: "Delegates",
         url: "/delegate/list",
@@ -94,7 +94,7 @@ const labels: Record<string, string> = {
   realms: "Realms",
   bridge: "Bridge",
   claims: "Claims",
-  velords: "veLords",
+  velords: "veLORDS",
   delegate: "Delegates",
   profile: "Profile",
   proposal: "Proposals",

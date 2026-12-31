@@ -47,7 +47,7 @@ export function VelordsPosition({
 }: VelordsPositionProps) {
   const rewardsTitle =
     rewards?.range && rewards.allocationLords
-      ? `${rewards.range}: ${rewards.allocationLords} LORDS × your veLords ÷ total veLords today`
+      ? `${rewards.range}: ${rewards.allocationLords} LORDS × your veLORDS ÷ total veLORDS today`
       : undefined;
 
   return (
@@ -56,7 +56,7 @@ export function VelordsPosition({
       description="Your lock and your share of pool rewards."
     >
       <dl className="divide-border divide-y">
-        <Row label="veLords balance">{balance}</Row>
+        <Row label="veLORDS balance">{balance}</Row>
         <Row label="Supply share">{sharePercent}</Row>
         <Row label="Locked LORDS">{locked}</Row>
         <Row label="Unlocks">{unlockDate}</Row>
