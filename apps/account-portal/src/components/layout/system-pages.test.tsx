@@ -59,7 +59,7 @@ describe("LoginCardView", () => {
     const html = renderToStaticMarkup(<LoginCardView action={<button />} />);
     expect(html).toContain("Connect your wallet");
     expect(html).toContain(
-      "Use a Starknet wallet to manage your Realms, LORDS and votes.",
+      "Use a Starknet wallet to manage your Realms, $LORDS, and votes.",
     );
     expect(html).not.toContain("Welcome");
     expect(html).not.toContain("StarkNet");

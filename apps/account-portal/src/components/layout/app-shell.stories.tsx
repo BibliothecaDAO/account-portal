@@ -52,7 +52,7 @@ function Shell({
           <PageContainer>
             <PageHeader
               title="Dashboard"
-              description="Your Realms, LORDS, rewards and governance across Ethereum and Starknet."
+              description="Your Realms, $LORDS, rewards, and governance across Ethereum and Starknet."
             />
             <DashboardStats
               realmsL1={3}

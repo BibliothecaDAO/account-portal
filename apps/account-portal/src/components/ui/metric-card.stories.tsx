@@ -6,7 +6,7 @@ import { MetricCard } from "./metric-card";
 const meta = {
   title: "UI/MetricCard",
   component: MetricCard,
-  args: { label: "Staked veLORDS", value: "124,500", hint: "Unlocks in 182 days" },
+  args: { label: "Staked veLords", value: "124,500", hint: "Unlocks in 182 days" },
   decorators: [
     (Story) => (
       <div className="max-w-xs">

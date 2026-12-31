@@ -68,14 +68,14 @@ function ClaimRow({
 /** "No LORDS" only when both reads returned 0; a read that failed or has not returned is never called empty. */
 function panelDescription(realms: ClaimRead, veLords: ClaimRead) {
   const reads = [realms, veLords];
-  if (reads.some(hasClaimable)) return "LORDS rewards ready to collect on Starknet.";
+  if (reads.some(hasClaimable)) return "$LORDS rewards ready to collect on Starknet.";
   if (reads.some((read) => read.status === "failed")) {
     return "A claimable balance could not be read. Reload the page to try again.";
   }
   if (reads.every((read) => read.status === "read")) {
-    return "No LORDS to collect right now.";
+    return "No $LORDS to collect right now.";
   }
-  return "Claimable LORDS rewards on Starknet.";
+  return "Claimable $LORDS rewards on Starknet.";
 }
 
 /** Claimable LORDS rewards: each row links to its page and claims for itself. */
@@ -103,7 +103,7 @@ export function ClaimsPanel({
       />
       <ClaimRow
         to="/velords"
-        title="veLORDS rewards"
+        title="veLords rewards"
         description="Staking rewards from your lock"
         claimable={veLordsClaimable}
         isClaiming={isClaimingVeLords}

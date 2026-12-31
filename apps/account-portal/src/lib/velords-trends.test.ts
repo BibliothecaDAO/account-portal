@@ -2,12 +2,10 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  buildCumulativeRewardsData,
   buildLockParticipationData,
-  buildRewardsMomentumData,
   buildSourceConcentrationData,
   buildSourceShareData,
-  calculateProjectedPeriodTotal,
+  hasBurnRows,
 } from "./velords-trends";
 
 const weekRows = [
@@ -58,18 +56,6 @@ const weekRows = [
   },
 ] as const;
 
-describe("buildRewardsMomentumData", () => {
-  it("builds weekly totals and 4w moving average", () => {
-    const points = buildRewardsMomentumData(weekRows);
-
-    expect(points).toHaveLength(5);
-    expect(points[0].totalRewards).toBe(1);
-    expect(points[0].movingAvg4w).toBe(1);
-    expect(points[4].totalRewards).toBe(5);
-    expect(points[4].movingAvg4w).toBe(3.5);
-  });
-});
-
 describe("buildSourceShareData", () => {
   it("keeps top sources and buckets remaining into other", () => {
     const { points, sourceKeys } = buildSourceShareData(weekRows, 1);
@@ -105,24 +91,38 @@ describe("buildLockParticipationData", () => {
   });
 });
 
-describe("buildCumulativeRewardsData", () => {
-  it("accumulates weekly rewards over time", () => {
-    const points = buildCumulativeRewardsData(weekRows);
+describe("weeks with no burn row", () => {
+  const withGap = [
+    weekRows[0],
+    { week: "2026-01-12", totalWei: "0", txCount: 0, bySender: {} },
+    weekRows[1],
+  ];
 
-    expect(points.map((point) => point.cumulativeRewards)).toEqual([
-      1,
-      3,
-      6,
-      10,
-      15,
-    ]);
+  it("draw no point in the share chart, rather than Other at 100%", () => {
+    const { points } = buildSourceShareData(withGap, 1);
+
+    expect(points[1]).toEqual({ week: "2026-01-12", other: null, "0xa": null });
+    expect(points[0]?.other).toBe(30);
+  });
+
+  it("draw no point in the concentration chart", () => {
+    const points = buildSourceConcentrationData(withGap);
+
+    expect(points[1]).toEqual({
+      week: "2026-01-12",
+      top1Share: null,
+      top3Share: null,
+      activeSources: 0,
+    });
   });
 });
 
-describe("calculateProjectedPeriodTotal", () => {
-  it("projects period total using trailing four-week average", () => {
-    const value = calculateProjectedPeriodTotal(weekRows);
-
-    expect(value).toBeCloseTo(17.5, 5);
+describe("hasBurnRows", () => {
+  it("is false for a period in which the burn routed nothing", () => {
+    expect(hasBurnRows([])).toBe(false);
+    expect(
+      hasBurnRows([{ week: "2026-01-05", totalWei: "0", bySender: {} }]),
+    ).toBe(false);
+    expect(hasBurnRows(weekRows)).toBe(true);
   });
 });

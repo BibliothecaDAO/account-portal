@@ -9,14 +9,23 @@ const SOURCE_LABELS: Record<string, string> = {
     "Crypts",
 };
 
+/**
+ * The form a sender is stored in: lowercase, `0x` and 64 hex digits. A valid address in any other
+ * spelling (no leading zero, mixed case) is brought to it; anything else is only lowercased.
+ */
+export function normalizeSourceFilter(source: string): string {
+  return formatAddress(source.trim()).toLowerCase();
+}
+
 export function getVelordsSourceLabel(sender: string): string {
-  const normalizedSender = formatAddress(sender);
+  // The same normalization the filter uses, so a spelling that matches rows also finds its label.
+  const normalizedSender = normalizeSourceFilter(sender);
   const velordsAddress = formatAddress(
     StakingAddresses.velords[SUPPORTED_L2_CHAIN_ID] as string,
   );
 
   if (normalizedSender === velordsAddress) {
-    return "VeLords Exit Fees";
+    return "veLords Exit Fees";
   }
 
   return SOURCE_LABELS[normalizedSender] ?? sender;

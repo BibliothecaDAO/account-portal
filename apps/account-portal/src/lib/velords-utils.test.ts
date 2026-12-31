@@ -4,6 +4,7 @@ import { parseEther } from "viem";
 
 import {
   buildVelordsSummary,
+  formatLockExtension,
   calculateSharePercent,
   calculateStakedSharePercent,
   computeTvlUsd,
@@ -123,26 +124,40 @@ describe("formatTvlDisplay", () => {
 describe("buildVelordsSummary", () => {
   const date = "2026-11-02";
 
-  it("states known figures with their units", () => {
+  it("names the four final weeks and states known figures with their units", () => {
     expect(
       buildVelordsSummary({
-        period: "3m",
         tvl: "$642,118",
         lordsLocked: "21,400,000",
-        rewards30d: "201,884",
-        apyPercent: "18.42",
+        rewards4Weeks: "3,361.1",
+        rewardsRange: "Nov 5 to Dec 3",
+        apyPercent: "0.26",
         date,
       }),
     ).toBe(
-      "veLords Dashboard (3m) | TVL: $642,118 | Locked: 21,400,000 LORDS | 30d Rewards: 201,884 LORDS | APY: 18.42% | Updated: 2026-11-02",
+      "veLords Dashboard | TVL: $642,118 | Locked: 21,400,000 LORDS | Rewards, 4 final weeks (Nov 5 to Dec 3): 3,361.1 LORDS | APY, same 4 weeks: 0.26% | Updated: 2026-11-02",
     );
   });
 
   it("states no false number for what it does not know", () => {
-    const summary = buildVelordsSummary({ period: "3m", date });
+    const summary = buildVelordsSummary({ date });
     expect(summary).toBe(
-      "veLords Dashboard (3m) | TVL: — | Locked: — | 30d Rewards: — | APY: — | Updated: 2026-11-02",
+      "veLords Dashboard | TVL: — | Locked: — | Rewards, 4 final weeks: — | APY, same 4 weeks: — | Updated: 2026-11-02",
     );
     expect(summary).not.toContain("$0");
+  });
+
+  it("shows — for the four-week figure when fewer than four weeks are final", () => {
+    expect(
+      buildVelordsSummary({ rewards4Weeks: "—", apyPercent: "—", date }),
+    ).toContain("Rewards, 4 final weeks: — | APY, same 4 weeks: —");
+  });
+});
+
+describe("formatLockExtension", () => {
+  it("counts weeks, singular for one", () => {
+    expect(formatLockExtension(0)).toBe("Lock Duration (+0 weeks)");
+    expect(formatLockExtension(1)).toBe("Lock Duration (+1 week)");
+    expect(formatLockExtension(52)).toBe("Lock Duration (+52 weeks)");
   });
 });

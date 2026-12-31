@@ -4,7 +4,7 @@ import { create } from "storybook/theming/create";
 export const storybookTheme = create({
   base: "dark",
   brandTitle: "Realms · Account Portal",
-  brandImage: "/icon.svg",
+  brandImage: "/brand/realms-small.png",
   brandUrl: "/?path=/docs/foundations-tokens--docs",
   colorPrimary: "#e7cf88",
   colorSecondary: "#e7cf88",

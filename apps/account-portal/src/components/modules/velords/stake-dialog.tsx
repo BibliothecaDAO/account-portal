@@ -19,7 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
 import { toast } from "@/hooks/use-toast";
-import { parseOptionalStakeAmount } from "@/lib/velords-utils";
+import { formatLockExtension, parseOptionalStakeAmount } from "@/lib/velords-utils";
 import { getTimeUntil, toWeeks, WEEK_IN_SECONDS } from "@/utils/time";
 import { formatNumber, SUPPORTED_L2_CHAIN_ID } from "@/utils/utils";
 import { useAccount, useContract } from "@starknet-start/react";
@@ -111,7 +111,7 @@ export function StakeDialog({
       if (hasStakeInput && !parsedAmount && lockWeeks === 0) {
         toast({
           variant: "destructive",
-          description: "Enter a valid LORDS amount.",
+          description: "Enter a valid $LORDS amount.",
         });
         return;
       }
@@ -139,7 +139,7 @@ export function StakeDialog({
       toast({
         description: (
           <div className="flex items-center gap-2">
-            <Check /> Lords Lock Update successful {hash.transaction_hash}
+            <Check /> $LORDS lock update successful {hash.transaction_hash}
           </div>
         ),
       });
@@ -187,13 +187,13 @@ export function StakeDialog({
         <DialogOverlay />
         <DialogContent className="max-h-[90dvh] overflow-y-auto">
           <DialogTitle className="mb-4 text-xl font-bold">
-            {isLockExpired ? "Create New $LORDS Lock" : "$LORDS Staking"}
+            {isLockExpired ? "Create New LORDS Lock" : "LORDS Staking"}
           </DialogTitle>
           {isLockExpired && (
             <div className="bg-warning/10 border-warning mb-4 rounded-md border p-3">
               <p className="text-warning-foreground text-sm">
                 Your previous lock has expired. You can create a new lock or
-                withdraw your Lords.
+                withdraw your $LORDS.
               </p>
             </div>
           )}
@@ -202,7 +202,7 @@ export function StakeDialog({
             <div className="my-4 flex flex-col gap-3 sm:flex-row sm:gap-4">
               <Card className="flex-1">
                 <CardHeader className="p-3">
-                  <CardTitle className="text-sm">Locked Lords</CardTitle>
+                  <CardTitle className="text-sm">Locked LORDS</CardTitle>
                 </CardHeader>
                 <CardContent>
                   {ownerLordsLock?.amount ? (
@@ -232,7 +232,7 @@ export function StakeDialog({
           <div className="flex flex-col gap-4">
             <div className="mb-3 flex flex-col">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <Label className="flex-1">Stake Lords</Label>
+                <Label className="flex-1">Stake LORDS</Label>
                 <div className="flex flex-wrap items-center justify-end gap-2">
                   <Button
                     onClick={() => setStakeByFraction(1)}
@@ -284,7 +284,7 @@ export function StakeDialog({
             <Label>
               {isLockExpired
                 ? "Lock Duration"
-                : `Lock Duration (+${lockWeeks} weeks)`}
+                : formatLockExtension(lockWeeks)}
             </Label>
             <Slider
               className="my-2"

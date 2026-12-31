@@ -10,8 +10,8 @@ import { WagmiProvider } from "wagmi";
 const PROJECT_ID = "d80d873dcad4b8636dd7314223238a59";
 const NETWORKS = [mainnet, sepolia];
 const METADATA = {
-  name: "Realms World",
-  description: "Connect your Ethereum wallet to Realms World",
+  name: "Realms.World",
+  description: "Connect your Ethereum wallet to Realms.World",
   url: "https://account.realms.world",
   icons: ["https://assets.reown.com/reown-profile-pic.png"],
 };

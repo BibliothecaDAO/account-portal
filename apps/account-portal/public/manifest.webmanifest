@@ -1,4 +1,8 @@
 {
+  "name": "Realms.World",
+  "short_name": "Realms.World",
+  "theme_color": "#0b0c0f",
+  "background_color": "#0b0c0f",
   "icons": [
     {
       "src": "/android-chrome-192x192.png",

@@ -40,7 +40,7 @@ export const navGroups: NavGroup[] = [
           { title: "Claims", url: "/realms/claims" },
         ],
       },
-      { title: "veLORDS", url: "/velords", icon: Banknote },
+      { title: "veLords", url: "/velords", icon: Banknote },
       {
         title: "Delegates",
         url: "/delegate/list",
@@ -62,10 +62,9 @@ export const navGroups: NavGroup[] = [
         icon: ExternalLink,
         items: [
           { title: "CoinGecko", url: "https://www.coingecko.com/en/coins/lords" },
-          { title: "Merch Shop", url: "https://shop.realms.world/" },
           { title: "Discord", url: "https://discord.com/invite/realmsworld" },
-          { title: "Twitter", url: "https://x.com/lootrealms" },
-          { title: "Github", url: "https://github.com/bibliothecaDAO" },
+          { title: "X", url: "https://x.com/lootrealms" },
+          { title: "GitHub", url: "https://github.com/bibliothecaDAO" },
         ],
       },
       {
@@ -95,7 +94,7 @@ const labels: Record<string, string> = {
   realms: "Realms",
   bridge: "Bridge",
   claims: "Claims",
-  velords: "veLORDS",
+  velords: "veLords",
   delegate: "Delegates",
   profile: "Profile",
   proposal: "Proposals",
