@@ -88,7 +88,7 @@ const preview: Preview = {
       },
     },
   },
-  // Every story, after its play function: no title-face or Cinzel text in small capitals.
+  // Every story, after its play function: no Realms Letterpress SC or Cinzel text in small capitals.
   async afterEach() {
     await expect(missingCapitals()).toEqual([]);
   },

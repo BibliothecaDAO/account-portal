@@ -25,11 +25,11 @@ function listFiles(dir: string, extension: string): string[] {
 
 describe("account portal theme", () => {
   it("uses the marketplace font stack from local brand files", () => {
-    expect(styles).toContain('url("/brand/im-fell-english-sc-regular.ttf")');
+    expect(styles).toContain('url("/brand/realms-letterpress-sc-regular.woff2")');
     expect(styles).toContain('url("/brand/fonts/exo-2-variable.ttf")');
     expect(styles).toContain("monaspace-xenon-400.woff2");
     expect(styles).toContain('url("/brand/fonts/Cinzel-SemiBold.ttf")');
-    expect(styles).toContain('--font-title: "IM Fell English SC"');
+    expect(styles).toContain('--font-title: "Realms Letterpress SC"');
     expect(styles).not.toContain("fonts.googleapis.com");
   });
 
@@ -148,14 +148,11 @@ describe("account portal theme", () => {
   });
 });
 
-// The title face (--font-title) and Cinzel, the veLORDS panel's label face, are capitals
+// Realms Letterpress SC, the title face, and Cinzel, the veLORDS panel's label face, are capitals
 // faces: mixed-case text in either shows a capital, then small capitals. Every use of either
 // shows in full capitals, by CSS, so the source keeps its case and screen readers read words.
 describe("title and label faces", () => {
-  const titleFamily = /--font-title:\s*"([^"]+)"/.exec(styles)?.[1];
-  const TITLE_FACE = new RegExp(
-    `--font-(?:title|serif|display)|${titleFamily}`,
-  );
+  const TITLE_FACE = /--font-(?:title|serif|display)|Realms Letterpress/;
   const LABEL_FACE = /(?<![-\w])Cinzel(?![-\w])/;
   // The stylesheets, named from src/ and comments removed: every .css file under src/, and every
   // file a relative @import in one of them reaches, wherever it lives. An import that names no
@@ -267,7 +264,7 @@ describe("title and label faces", () => {
   };
   // A font or font-family value sets a face when its first part names it once resolved: the
   // first family, or for the font shorthand the size and first family. A later family is a
-  // fallback, so Cinzel in the title stack is not a use of Cinzel.
+  // fallback, so Cinzel in the Realms Letterpress SC stack is not a use of Cinzel.
   const setsCapitalsFace = (value: string) =>
     resolveValue(value).some((v) => {
       const first = topLevelParts(v)[0];

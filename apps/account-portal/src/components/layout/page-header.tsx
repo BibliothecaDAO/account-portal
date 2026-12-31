@@ -7,7 +7,7 @@ interface PageHeaderProps {
   actions?: ReactNode;
 }
 
-/** Page title block: IM Fell title, muted description, actions on the right. */
+/** Page title block: Realms Letterpress SC title, muted description, actions on the right. */
 export function PageHeader({
   title,
   description,
