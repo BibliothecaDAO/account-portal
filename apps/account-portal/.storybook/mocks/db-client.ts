@@ -1,5 +1,5 @@
-// Storybook-only stand-in for @realms-world/db/client. The real module reads DATABASE_URL
-// when it loads; stories render fixture props, so any query must fail loudly here.
+// Storybook-only stand-in for @realms-world/db/client. The real module opens a
+// database connection; stories render fixture props, so any query must fail loudly here.
 const db: unknown = new Proxy(() => {}, {
   get: () => db,
   apply() {

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { DEFAULT_IPFS_GATEWAY } from "@/lib/media-url";
 import { env } from "env";
 import ReactMarkdown from "react-markdown";
 import rehypeRaw from "rehype-raw";
@@ -81,7 +82,7 @@ export function MarkdownRenderer({
         rehypePlugins={[rehypeRaw, rehypeSanitize, rehypeKeepVeLordsCase]}
         urlTransform={(url) => {
           if (url.startsWith("ipfs://")) {
-            return url.replace("ipfs://", env.VITE_PUBLIC_IPFS_GATEWAY ?? "");
+            return url.replace("ipfs://", env.VITE_PUBLIC_IPFS_GATEWAY ?? DEFAULT_IPFS_GATEWAY);
           }
           return url;
         }}

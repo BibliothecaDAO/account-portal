@@ -6,9 +6,20 @@ import { db } from "@realms-world/db/client";
 
 import { siws } from "./auth/auth-siws-plugin";
 
-// Create Starknet auth plug
+/**
+ * With no secret set, Better Auth falls back to one published in its source, or refuses to run in
+ * production. A random one per process keeps the pages up and session cookies unforgeable;
+ * sessions then end with the process.
+ */
+function getFallbackSecret() {
+  const { AUTH_SECRET, BETTER_AUTH_SECRET, BETTER_AUTH_SECRETS } = process.env;
+  if (BETTER_AUTH_SECRET || BETTER_AUTH_SECRETS || AUTH_SECRET) return undefined;
+  console.warn("BETTER_AUTH_SECRET is not set");
+  return crypto.randomUUID() + crypto.randomUUID();
+}
 
 export const auth = betterAuth({
+  secret: getFallbackSecret(),
   baseURL: env.VITE_BASE_URL ?? "http://localhost:3000",
   database: drizzleAdapter(db, {
     provider: "pg",

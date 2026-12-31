@@ -7,9 +7,6 @@ export default {
     },
   },
   test: {
-    env: {
-      CI: "true",
-    },
     environment: "node",
   },
 };

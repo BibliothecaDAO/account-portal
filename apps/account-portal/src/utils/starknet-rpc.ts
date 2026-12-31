@@ -1,10 +1,17 @@
 import { env } from "env";
 
+/** Public endpoints that need no key and answer from a browser and from the server. */
+const PUBLIC_RPC_URLS = {
+  mainnet: "https://starknet-rpc.publicnode.com",
+  sepolia: "https://starknet-sepolia-rpc.publicnode.com",
+};
+
 /**
- * Starknet JSON-RPC endpoint for reads and server-side verification. Cartridge's public
- * `x/starknet` endpoints now answer 401 (mainnet) and 410 (sepolia), so reads go to Alchemy.
+ * Starknet JSON-RPC endpoint for reads and server-side verification: Alchemy with a key, a public
+ * endpoint without one. Cartridge's public `x/starknet` endpoints answer 403 and 410.
  */
 export function getStarknetRpcUrl(network: "mainnet" | "sepolia") {
+  if (!env.VITE_ALCHEMY_API_KEY) return PUBLIC_RPC_URLS[network];
   return `https://starknet-${network}.g.alchemy.com/starknet/version/rpc/v0_9/${env.VITE_ALCHEMY_API_KEY}`;
 }
 

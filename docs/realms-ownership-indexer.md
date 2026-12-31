@@ -20,8 +20,8 @@ The indexer requires these server-side environment variables:
   key and must never be committed or exposed through a `VITE_` variable.
 - `VITE_PUBLIC_CHAIN=mainnet` for production.
 
-The portal can use `VITE_PUBLIC_NODE_URL` for uncached on-chain Realm metadata.
-This is a read-only RPC URL; it is not a wallet credential.
+The portal reads uncached on-chain Realm metadata through Alchemy when
+`VITE_ALCHEMY_API_KEY` is set, and through a public Starknet RPC when it is not.
 
 ## Deploy
 
