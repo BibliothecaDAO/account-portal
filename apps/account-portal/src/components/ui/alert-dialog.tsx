@@ -3,6 +3,7 @@ import * as AlertDialogPrimitive from "@radix-ui/react-alert-dialog"
 
 import { cn } from "@/utils/utils"
 import { Button } from "@/components/ui/button"
+import { keepVeLordsCase } from "@/components/ui/keep-velords-case"
 
 function AlertDialog({
   ...props
@@ -92,6 +93,7 @@ function AlertDialogFooter({
 
 function AlertDialogTitle({
   className,
+  children,
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Title>) {
   return (
@@ -99,7 +101,9 @@ function AlertDialogTitle({
       data-slot="alert-dialog-title"
       className={cn("text-lg font-semibold", className)}
       {...props}
-    />
+    >
+      {keepVeLordsCase(children)}
+    </AlertDialogPrimitive.Title>
   )
 }
 

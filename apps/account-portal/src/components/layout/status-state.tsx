@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Card, CardContent } from "@/components/ui/card";
+import { keepVeLordsCase } from "@/components/ui/keep-velords-case";
 import { cn } from "@/utils/utils";
 
 /** Centered status block (404, errors, coming soon): icon, kicker, title, copy, actions. */
@@ -29,8 +30,8 @@ export function StatusState({
           </span>
         ) : null}
         <div className="space-y-2">
-          {eyebrow ? <p className="realm-kicker">{eyebrow}</p> : null}
-          <h1 className="realm-page-title">{title}</h1>
+          {eyebrow ? <p className="realm-kicker">{keepVeLordsCase(eyebrow)}</p> : null}
+          <h1 className="realm-page-title">{keepVeLordsCase(title)}</h1>
           {description ? (
             <p className="text-muted-foreground mx-auto max-w-md text-sm">
               {description}
