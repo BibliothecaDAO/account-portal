@@ -34,6 +34,17 @@ describe("ProposalRow", () => {
   });
 });
 
+describe("ProposalRow counts", () => {
+  it("says one voter and one vote, not 1 voters", () => {
+    const html = renderToStaticMarkup(
+      <ProposalRow proposal={{ ...closed, vote_count: 1, scores_total: 1 }} />,
+    );
+
+    expect(html).toContain("1 voter<");
+    expect(html).toContain("1 vote<");
+  });
+});
+
 describe("proposal titles", () => {
   it("sets a title in Exo 2 sentence case in the list, never the uppercase title face", () => {
     const html = renderToStaticMarkup(<ProposalRow proposal={closed} />);

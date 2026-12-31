@@ -5,6 +5,8 @@ import { createAuthClient } from "better-auth/react";
 export const authClient = createAuthClient({
   baseURL:
     (import.meta.env.VITE_BASE_URL as string | undefined) ??
-    "http://localhost:3000",
+    (typeof window === "undefined"
+      ? "http://localhost:3000"
+      : window.location.origin),
   plugins: [siwsClientPlugin()],
 });

@@ -70,7 +70,11 @@ Use this file as the operating guide for keeping this repo healthy, maintainable
 ## Design Tokens and Storybook
 - Tokens live in `apps/account-portal/src/styles.css` (ported from the marketplace `globals.css`; always dark via `<html class="dark">`; there is no light theme). Use semantic utilities only (`bg-card`, `text-muted-foreground`, `border-border`, `text-primary`, `text-trade-up`, `shadow-float`); never `bg-[#…]`, `text-[color:var(--…)]`, one-off `shadow-[…]`/radii. Add new color roles to `.dark` and `@theme inline`. `src/lib/theme.test.ts` enforces this.
 - Type classes: `.realm-page-title`, `.realm-card-title`, `.realm-group-title`, `.realm-label`, `.realm-stat` (mono numbers), `.realm-kicker`. Page shell: `PageContainer` + `PageHeader`; sections: `SectionCard`; stats: `MetricCard`.
+- Every Realms Letterpress SC title and every Cinzel label shows in full capitals through CSS, so copy keeps its case. Set Realms Letterpress SC only with `h1`–`h3`, `.realm-title`, `.realm-page-title`, `.realm-card-title` or `.realm-prose-h*`, and Cinzel only through the `.deck-values` chip, button and row-head rule; each carries `text-transform: uppercase`, and there is no `font-title`, `font-serif` or `font-display` utility. A Cinzel fallback in the Realms Letterpress SC stack is not a use of Cinzel. `src/lib/theme.test.ts` checks the sources and a check after every story (`.storybook/capitals.ts`) fails on visible text in either face without capitals.
 - Storybook: `pnpm --filter @realms-world/account-portal storybook` (:6006) and `storybook:build`. It uses `.storybook/vite.config.ts` (no TanStack Start/Nitro plugins). Keep dashboard sections presentational (props in, no wallet hooks) so they have fixture stories.
+
+## Settings
+- The portal opens with no setting at all: `env.ts` holds the defaults, `src/utils/starknet-rpc.ts` falls back to a public RPC without `VITE_ALCHEMY_API_KEY`, and a missing `DATABASE_URL` rejects each query instead of the import. The server logs each missing setting once, by name. Keep it so: a new setting gets a default or a failure its own card explains, never a throw while modules load. List it in the root `.env.example`.
 
 ## Delegates Indexer
 - `DELEGATES_INDEXER_READS` (server-only, read from `process.env`; only `"true"` enables it, default off) moves `findDelegateRecord` and `getDelegates` from the frozen `delegates` table to `starknet_delegates`. Non-`VITE_` variables never reach `import.meta.env`, so use `getServerEnv()` from `src/lib/server-env.server.ts`. Never write to or alter `delegates`.
@@ -79,3 +83,9 @@ Use this file as the operating guide for keeping this repo healthy, maintainable
 
 ## Realms LORDS Claims
 - `public.realms_lords_claims` stopped in March 2026 with its Apibara indexer. `CLAIMS_RPC_READS` (server-only, same rules as `DELEGATES_INDEXER_READS`) moves mainnet past claims to `rpc_indexer_mainnet_v1.realms_lords_claims`, written by the `Starknet RPC Shadow` worker in `RW_Indexer` (source on the #400 branch). That table stores addresses and hashes without leading zeros; `findRealmsLordsClaims` converts them, so callers still get the legacy shape. Roll back by unsetting the flag.
+
+## veLORDS rewards
+- The chart, the reward tiles, trailing APY, Rewards Momentum and Cumulative Rewards read the reward pool's own ledger (`get_tokens_per_week`, `get_ve_supply` per Thursday week, at one pinned block) through `src/lib/velords-pool.server.ts`.
+- The `velords_rewards_received` table holds only what the pool's `burn` emitted, not plain LORDS transfers to the pool: use it for the burn-routed views (Breakdown, Source Share, Source Concentration), never for reward totals.
+- Every series uses Thursday UTC weeks (`weekStartSeconds` in `src/lib/velords-analytics.ts`), and every card shows its own error sentence for the input it reads (`trends-copy.ts`), never `error.message`.
+- `source` filters only the burn-only views. The pool chart carries no APY line; APY is the trailing tile only.

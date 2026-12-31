@@ -2,13 +2,14 @@ import { Suspense, useDeferredValue, useState } from "react";
 import { PageContainer } from "@/components/layout/page-container";
 import { PageHeader } from "@/components/layout/page-header";
 import DelegateList, {
+  DelegateListFailed,
   DelegatePanel,
 } from "@/components/modules/governance/delegate-list";
 import { DelegateListActions } from "@/components/modules/governance/delegate-list-actions";
 import { DelegateRowSkeleton } from "@/components/modules/governance/delegate-row-skeleton";
 import { Input } from "@/components/ui/input";
 import { getDelegatesQueryOptions } from "@/lib/getDelegates";
-import { createFileRoute } from "@tanstack/react-router";
+import { CatchBoundary, createFileRoute } from "@tanstack/react-router";
 import { Search } from "lucide-react";
 
 export const Route = createFileRoute("/delegate/list")({
@@ -50,20 +51,25 @@ function RouteComponent() {
         </div>
         <DelegateListActions onSortChange={setSortMethod} />
       </div>
-      <Suspense
-        fallback={
-          <DelegatePanel isLoading>
-            {Array.from({ length: 8 }).map((_, index) => (
-              <DelegateRowSkeleton key={index} />
-            ))}
-          </DelegatePanel>
-        }
+      <CatchBoundary
+        getResetKey={() => `${sortMethod}:${deferredSearchQuery}`}
+        errorComponent={({ reset }) => <DelegateListFailed onRetry={reset} />}
       >
-        <DelegateList
-          searchQuery={deferredSearchQuery}
-          sortMethod={sortMethod}
-        />
-      </Suspense>
+        <Suspense
+          fallback={
+            <DelegatePanel isLoading>
+              {Array.from({ length: 8 }).map((_, index) => (
+                <DelegateRowSkeleton key={index} />
+              ))}
+            </DelegatePanel>
+          }
+        >
+          <DelegateList
+            searchQuery={deferredSearchQuery}
+            sortMethod={sortMethod}
+          />
+        </Suspense>
+      </CatchBoundary>
     </PageContainer>
   );
 }

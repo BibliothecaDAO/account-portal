@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { keepVeLordsCase } from "@/components/ui/keep-velords-case";
 
 interface PageHeaderProps {
   title: ReactNode;
@@ -6,7 +7,7 @@ interface PageHeaderProps {
   actions?: ReactNode;
 }
 
-/** Page title block: IM Fell title, muted description, actions on the right. */
+/** Page title block: Realms Letterpress SC title, muted description, actions on the right. */
 export function PageHeader({
   title,
   description,
@@ -15,7 +16,7 @@ export function PageHeader({
   return (
     <div className="flex flex-col gap-4 @2xl:flex-row @2xl:items-end @2xl:justify-between">
       <div className="min-w-0 space-y-2">
-        <h1 className="realm-page-title">{title}</h1>
+        <h1 className="realm-page-title">{keepVeLordsCase(title)}</h1>
         {description ? (
           <p className="text-muted-foreground max-w-2xl text-sm">
             {description}

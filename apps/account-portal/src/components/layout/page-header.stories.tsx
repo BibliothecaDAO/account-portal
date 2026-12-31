@@ -13,7 +13,7 @@ const meta = {
   args: {
     title: "Dashboard",
     description:
-      "Your Realms, LORDS, rewards and governance across Ethereum and Starknet.",
+      "Your Realms, $LORDS, rewards, and governance across Ethereum and Starknet.",
   },
 } satisfies Meta<typeof PageHeader>;
 export default meta;

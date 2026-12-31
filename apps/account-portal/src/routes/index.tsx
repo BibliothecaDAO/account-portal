@@ -41,7 +41,7 @@ function IndexComponent() {
     <PageContainer>
       <PageHeader
         title="Dashboard"
-        description="Your Realms, LORDS, rewards and governance across Ethereum and Starknet."
+        description="Your Realms, $LORDS, rewards, and governance across Ethereum and Starknet."
         actions={
           <>
             <Button asChild variant="outline" size="sm">

@@ -83,7 +83,7 @@ describe("RealmsClaimsView", () => {
       <RealmsClaimsView {...claimsProps} claimable={{ status: "failed" }} />,
     );
     expect(html).toMatch(/realm-stat truncate[^>]*>—</);
-    expect(html).toContain("Your claimable LORDS could not be read. Reload the page to try again.");
+    expect(html).toContain("Your claimable $LORDS could not be read. Reload the page to try again.");
     expect(claimButton(html)).toBeUndefined();
   });
 
@@ -141,7 +141,7 @@ describe("ClaimsPanel", () => {
     const html = renderToStaticMarkup(
       <ClaimsPanel {...props} realmsClaimable={read(0n)} />,
     );
-    expect(html).toContain("No LORDS to collect right now.");
+    expect(html).toContain("No $LORDS to collect right now.");
     expect(html.split("Nothing to claim").length - 1).toBe(2);
     expect(html).not.toContain(">Claim<");
     expect(html).not.toContain("ready to collect");
@@ -154,7 +154,7 @@ describe("ClaimsPanel", () => {
     const html = renderToStaticMarkup(<ClaimsPanel {...props} {...reads} />);
     expect(html).toContain(">—<");
     expect(html.split("Nothing to claim").length - 1).toBe(1);
-    expect(html).not.toContain("No LORDS to collect right now.");
+    expect(html).not.toContain("No $LORDS to collect right now.");
     expect(html).not.toContain(">Claim<");
   });
 
@@ -166,7 +166,7 @@ describe("ClaimsPanel", () => {
     expect(html).toContain(">…<");
     expect(html).not.toContain(">—<");
     expect(html.split("Nothing to claim").length - 1).toBe(1);
-    expect(html).not.toContain("No LORDS to collect right now.");
+    expect(html).not.toContain("No $LORDS to collect right now.");
     expect(html).not.toContain(">Claim<");
   });
 
@@ -178,7 +178,7 @@ describe("ClaimsPanel", () => {
     expect(html).toContain("Could not be read");
     expect(html).toContain("A claimable balance could not be read. Reload the page to try again.");
     expect(html.split("Nothing to claim").length - 1).toBe(1);
-    expect(html).not.toContain("No LORDS to collect right now.");
+    expect(html).not.toContain("No $LORDS to collect right now.");
     expect(html).not.toContain(">Claim<");
   });
 

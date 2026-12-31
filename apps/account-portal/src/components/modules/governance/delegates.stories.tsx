@@ -2,15 +2,17 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { PageContainer } from "@/components/layout/page-container";
 import { PageHeader } from "@/components/layout/page-header";
 import { Input } from "@/components/ui/input";
+import { SectionCard } from "@/components/ui/section-card";
 import { Search } from "lucide-react";
 import { expect, fn, userEvent, within } from "storybook/test";
 
-import { DelegateListEmpty, DelegatePanel } from "./delegate-list";
+import { DelegateListEmpty, DelegateListFailed, DelegatePanel } from "./delegate-list";
 import { DelegateListActionsView } from "./delegate-list-actions";
 import type { DelegateRowData } from "./delegate-row";
 import { DelegateRowView } from "./delegate-row";
 import { DelegateRowSkeleton } from "./delegate-row-skeleton";
 import { DelegateStats } from "./delegate-stats";
+import { LoadFailed } from "./load-failed";
 
 const delegate = (
   id: number,
@@ -241,6 +243,35 @@ export const Empty: Story = {
     <Shell>
       <DelegateListEmpty searchQuery="satoshi" />
     </Shell>
+  ),
+};
+
+export const Failed: Story = {
+  render: () => (
+    <Shell>
+      <DelegateListFailed onRetry={fn()} />
+    </Shell>
+  ),
+};
+
+export const ProfileFailed: Story = {
+  render: () => (
+    <PageContainer>
+      <PageHeader
+        title="Your Delegate Profile"
+        description="Tell token holders what you stand for."
+      />
+      <div className="grid grid-cols-1 items-start gap-6 @3xl:grid-cols-3">
+        <LoadFailed
+          className="@3xl:col-span-2"
+          message="Your profile could not be loaded."
+          onRetry={fn()}
+        />
+        <SectionCard title="Account">
+          <p className="realm-stat text-sm break-all">loaf.stark</p>
+        </SectionCard>
+      </div>
+    </PageContainer>
   ),
 };
 

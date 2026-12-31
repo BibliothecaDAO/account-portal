@@ -261,7 +261,7 @@ describe("Homepage claims", () => {
       expect(row(html, title)).toContain("Could not be read");
       expect(row(html, title)).not.toContain("Nothing to claim");
       expect(html).toContain("A claimable balance could not be read. Reload the page to try again.");
-      expect(html).not.toContain("No LORDS to collect right now.");
+      expect(html).not.toContain("No $LORDS to collect right now.");
 
       set(read(cached(0n)));
       expect(row(render(), title)).toContain("Nothing to claim");

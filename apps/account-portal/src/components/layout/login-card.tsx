@@ -6,6 +6,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { keepVeLordsCase } from "@/components/ui/keep-velords-case";
 
 import { StarknetWalletButton } from "./starknet-wallet-button";
 
@@ -20,7 +21,7 @@ function FeatureItem({
     <div className="flex items-baseline gap-2 px-1">
       <span className="text-primary text-xs">&#x25C6;</span>
       <div>
-        <h3 className="realm-card-title text-sm">{title}</h3>
+        <h3 className="realm-card-title text-sm">{keepVeLordsCase(title)}</h3>
         <p className="text-muted-foreground text-xs">{description}</p>
       </div>
     </div>
@@ -33,7 +34,7 @@ export function LoginCardView({ action }: { action: ReactNode }) {
       <CardHeader className="pb-2 text-center">
         <CardTitle className="text-2xl">Connect your wallet</CardTitle>
         <CardDescription>
-          Use a Starknet wallet to manage your Realms, LORDS and votes.
+          Use a Starknet wallet to manage your Realms, $LORDS, and votes.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-5">
@@ -48,7 +49,7 @@ export function LoginCardView({ action }: { action: ReactNode }) {
           />
           <FeatureItem
             title="Stake LORDS"
-            description="Lock LORDS for voting power and weekly rewards"
+            description="Lock $LORDS for voting power and weekly rewards"
           />
           <FeatureItem
             title="Vote"

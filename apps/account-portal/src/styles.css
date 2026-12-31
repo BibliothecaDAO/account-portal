@@ -1,7 +1,7 @@
 /*
  * Account portal design tokens.
  * Ported from the BibliothecaDAO marketplace (src/app/globals.css) so both apps share one
- * shadcn token system: graphite surfaces, brass primary, IM Fell titles, Exo 2 UI and
+ * shadcn token system: graphite surfaces, brass primary, Realms Letterpress SC titles, Exo 2 UI and
  * Monaspace Xenon for machine data. The portal is always dark (<html class="dark">): color
  * roles live in .dark, and what no theme changes lives in :root.
  *
@@ -15,8 +15,10 @@
 @custom-variant dark (&:is(.dark *));
 
 @font-face {
-  font-family: "IM Fell English SC";
-  src: url("/brand/im-fell-english-sc-regular.ttf") format("truetype");
+  font-family: "Realms Letterpress SC";
+  src: url("/brand/realms-letterpress-sc-regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
   font-display: swap;
 }
 @font-face {
@@ -46,8 +48,7 @@
 
 :root {
   --font-sans: "Exo 2", ui-sans-serif, system-ui, sans-serif;
-  --font-serif: "IM Fell English SC", Cinzel, serif;
-  --font-title: "IM Fell English SC", Cinzel, serif;
+  --font-title: "Realms Letterpress SC", Cinzel, serif;
   --font-ui: "Exo 2", Rajdhani, sans-serif;
   --font-mono: "Monaspace Xenon", ui-monospace, monospace;
   --radius: 0.5rem;
@@ -174,9 +175,6 @@
   --color-title: var(--realm-title);
   --font-sans: var(--font-sans);
   --font-mono: var(--font-mono);
-  --font-serif: var(--font-serif);
-  --font-title: var(--font-title);
-  --font-display: var(--font-title);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -296,8 +294,8 @@
 
 /*
  * Type hierarchy (shared with the marketplace; see Foundations/Tokens in Storybook).
- *   page title    → IM Fell, 30px / 36px from 640px      .realm-page-title
- *   section title → IM Fell, brass, 18px                  .realm-card-title
+ *   page title    → Realms Letterpress SC, 30px / 36px from 640px      .realm-page-title
+ *   section title → Realms Letterpress SC, brass, 18px                  .realm-card-title
  *   group title   → Exo 2 semibold, 14px                  .realm-group-title
  *   label         → Exo 2, muted, 12px                     .realm-label
  *   numbers       → Monaspace Xenon, tabular               .realm-stat
@@ -511,7 +509,15 @@
   font-family: Cinzel, serif;
   font-weight: 600;
   letter-spacing: 0.04em;
-  text-transform: none;
+  text-transform: uppercase;
+}
+/*
+ * Capitals are wider than Cinzel's small capitals. Chips drop their tracking and a quarter pixel,
+ * so each keeps its width and a delegate's interests keep their line.
+ */
+.dark .deck-values .realm-chip {
+  font-size: 0.671875rem;
+  letter-spacing: 0;
 }
 .dark .deck-values [data-slot="button"][data-variant="outline"] {
   background: transparent;

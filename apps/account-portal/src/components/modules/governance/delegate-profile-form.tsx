@@ -147,9 +147,9 @@ export function DelegateProfileForm({
             name="twitter"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Twitter</FormLabel>
+                <FormLabel>X</FormLabel>
                 <FormControl>
-                  <Input placeholder="Your Twitter handle" {...field} />
+                  <Input placeholder="Your X handle" {...field} />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -162,9 +162,9 @@ export function DelegateProfileForm({
             name="github"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Github</FormLabel>
+                <FormLabel>GitHub</FormLabel>
                 <FormControl>
-                  <Input placeholder="Your Github username" {...field} />
+                  <Input placeholder="Your GitHub username" {...field} />
                 </FormControl>
                 <FormMessage />
               </FormItem>

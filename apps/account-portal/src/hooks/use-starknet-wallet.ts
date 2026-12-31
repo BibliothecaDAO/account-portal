@@ -20,17 +20,18 @@ export const StarknetWalletPickerContext =
 // Starknet wallet API USER_REFUSED_OP and EIP-1193 user rejection codes.
 const USER_REJECTION_CODES = new Set([113, 4001]);
 
-function isUserRejection(error: unknown) {
-  if (typeof error === "object" && error !== null) {
-    const { code, message } = error as { code?: unknown; message?: unknown };
-    if (typeof code === "number" && USER_REJECTION_CODES.has(code)) {
-      return true;
-    }
-    if (typeof message === "string") {
-      return /reject|denied|cancel|abort|refuse|closed/i.test(message);
-    }
-  }
-  return typeof error === "string" && /reject|denied|cancel|abort/i.test(error);
+// Wallets name the person: "User rejected request", "User closed the popup", "USER_REFUSED_OP",
+// "canceled by user". "Connection closed" or "Permission denied" alone is a failure.
+const USER_REJECTION_MESSAGE =
+  /\buser[ _](?:has )?(?:reject|refuse|denied|decline|cancel|close|abort|dismiss)|(?:rejected|refused|denied|declined|cancell?ed|closed|aborted|dismissed) by (?:the )?user\b/i;
+
+/** True when the person declined or closed the wallet's prompt, which is a choice and not a failure. */
+export function isUserRejection(error: unknown) {
+  if (typeof error === "string") return USER_REJECTION_MESSAGE.test(error);
+  if (typeof error !== "object" || error === null) return false;
+  const { code, message } = error as { code?: unknown; message?: unknown };
+  if (typeof code === "number" && USER_REJECTION_CODES.has(code)) return true;
+  return typeof message === "string" && USER_REJECTION_MESSAGE.test(message);
 }
 
 // Cartridge's keychain iframe can fail to start when its stored session points

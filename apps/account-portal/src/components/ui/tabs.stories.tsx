@@ -18,7 +18,7 @@ export const Default: Story = {
         <TabsTrigger value="activity">Activity</TabsTrigger>
       </TabsList>
       <TabsContent value="stake" className="text-sm">
-        Lock LORDS for up to four years.
+        Lock $LORDS for up to four years.
       </TabsContent>
       <TabsContent value="rewards" className="text-sm">
         Claim weekly rewards.

@@ -13,9 +13,14 @@ const SUPPORTED_L1_CHAIN_ID =
     ? ChainId.SEPOLIA
     : ChainId.MAINNET;
 
-const ALCHEMY_API_URL = `https://eth-${
-  process.env.VITE_PUBLIC_CHAIN === "sepolia" ? "sepolia" : "mainnet"
-}.g.alchemy.com/nft/v3/${process.env.VITE_ALCHEMY_API_KEY}`;
+/** Ethereum Realms are read from Alchemy's NFT API, which has no public endpoint. */
+function getAlchemyApiUrl() {
+  const key = process.env.VITE_ALCHEMY_API_KEY;
+  if (!key) throw new Error("Ethereum Realms are unavailable");
+  return `https://eth-${
+    process.env.VITE_PUBLIC_CHAIN === "sepolia" ? "sepolia" : "mainnet"
+  }.g.alchemy.com/nft/v3/${key}`;
+}
 
 const L1_REALMS_STALE_TIME_MS = 60_000;
 
@@ -89,7 +94,7 @@ export const getL1Realms = createServerFn({ method: "GET" })
       CollectionAddresses[Collections.REALMS][SUPPORTED_L1_CHAIN_ID];
 
     const response = await fetch(
-      `${ALCHEMY_API_URL}/getNFTsForOwner?owner=${ctx.data.address.toLowerCase()}&contractAddresses[]=${contractAddress}&withMetadata=true&pageSize=100`,
+      `${getAlchemyApiUrl()}/getNFTsForOwner?owner=${ctx.data.address.toLowerCase()}&contractAddresses[]=${contractAddress}&withMetadata=true&pageSize=100`,
       {
         method: "GET",
         headers: {
@@ -165,7 +170,7 @@ export const getL1UsersRealms = createServerFn({ method: "GET" })
       CollectionAddresses[Collections.REALMS][SUPPORTED_L1_CHAIN_ID];
 
     const response = await fetch(
-      `${ALCHEMY_API_URL}/getNFTsForOwner?owner=${ctx.data.address.toLowerCase()}&contractAddresses[]=${contractAddress}&withMetadata=false&pageSize=1`,
+      `${getAlchemyApiUrl()}/getNFTsForOwner?owner=${ctx.data.address.toLowerCase()}&contractAddresses[]=${contractAddress}&withMetadata=false&pageSize=1`,
       {
         method: "GET",
         headers: {

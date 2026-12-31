@@ -1,8 +1,8 @@
 import { z } from "zod";
 
 const envSchema = z.object({
-  // Version and chain info
-  DATABASE_URL: z.string(), // Add other chains as needed
+  // Checked where it is used: the client fails on its first query, Drizzle's commands at once.
+  DATABASE_URL: z.string().optional(),
   VERCEL_ENV: z.string().optional(),
 });
 

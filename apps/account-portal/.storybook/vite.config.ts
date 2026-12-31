@@ -29,6 +29,4 @@ export default defineConfig({
       },
     ],
   },
-  // Stories never talk to the network; let env.ts fall back to its CI defaults.
-  define: { "import.meta.env.CI": JSON.stringify("true") },
 });

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { DEFAULT_IPFS_GATEWAY } from "@/lib/media-url";
 import { env } from "env";
 import ReactMarkdown from "react-markdown";
 import rehypeRaw from "rehype-raw";
@@ -6,6 +7,64 @@ import rehypeSanitize from "rehype-sanitize";
 import remarkGfm from "remark-gfm";
 
 import Media from "../modules/realms/media";
+import { splitVeLords } from "./keep-velords-case";
+
+interface HastNode {
+  type: string;
+  tagName?: string;
+  value?: string;
+  properties?: Record<string, unknown>;
+  children?: HastNode[];
+}
+
+const HEADINGS = new Set(["h1", "h2", "h3", "h4"]);
+
+function keepVeLordsInHeading(node: HastNode): void {
+  if (!node.children) return;
+  node.children = node.children.map((child) => {
+    if (child.type === "element") {
+      keepVeLordsInHeading(child);
+      return child;
+    }
+    const parts =
+      child.type === "text" ? splitVeLords(child.value ?? "") : null;
+    if (!parts) return child;
+    return {
+      type: "element",
+      tagName: "span",
+      properties: {},
+      children: parts.flatMap((part, index): HastNode[] => {
+        if (part === "") return [];
+        const text: HastNode = { type: "text", value: part };
+        return index % 2 === 1
+          ? [
+              {
+                type: "element",
+                tagName: "span",
+                properties: { className: ["normal-case"] },
+                children: [text],
+              },
+            ]
+          : [text];
+      }),
+    };
+  });
+}
+
+// Runs after sanitising, on the parsed tree, so a link or inline code inside a heading
+// is covered too: the capitals components below never see the words as plain text.
+function rehypeKeepVeLordsCase() {
+  return (tree: HastNode) => {
+    const visit = (node: HastNode) => {
+      if (node.type === "element" && HEADINGS.has(node.tagName ?? "")) {
+        keepVeLordsInHeading(node);
+        return;
+      }
+      node.children?.forEach(visit);
+    };
+    visit(tree);
+  };
+}
 
 interface MarkdownRendererProps {
   content: string;
@@ -20,10 +79,10 @@ export function MarkdownRenderer({
     <div className={className}>
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
-        rehypePlugins={[rehypeRaw, rehypeSanitize]}
+        rehypePlugins={[rehypeRaw, rehypeSanitize, rehypeKeepVeLordsCase]}
         urlTransform={(url) => {
           if (url.startsWith("ipfs://")) {
-            return url.replace("ipfs://", env.VITE_PUBLIC_IPFS_GATEWAY ?? "");
+            return url.replace("ipfs://", env.VITE_PUBLIC_IPFS_GATEWAY ?? DEFAULT_IPFS_GATEWAY);
           }
           return url;
         }}

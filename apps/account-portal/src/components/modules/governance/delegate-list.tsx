@@ -5,10 +5,15 @@ import {
   getDelegateByIDQueryOptions,
   getDelegatesQueryOptions,
 } from "@/lib/getDelegates";
-import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import {
+  useQuery,
+  useQueryErrorResetBoundary,
+  useSuspenseQuery,
+} from "@tanstack/react-query";
 
 import { placeCurrentDelegateFirst, toDelegateAddress } from "./delegate-order";
 import { DelegateRow } from "./delegate-row";
+import { LoadFailed } from "./load-failed";
 
 /** One panel of rows, shared by the delegate list, its skeleton and stories. */
 export function DelegatePanel({
@@ -45,6 +50,19 @@ export function DelegateListEmpty({ searchQuery }: { searchQuery?: string }) {
       <p className="realm-group-title">No delegates found</p>
       {searchQuery ? <p>Nothing matches “{searchQuery}”.</p> : null}
     </div>
+  );
+}
+
+export function DelegateListFailed({ onRetry }: { onRetry: () => void }) {
+  const { reset } = useQueryErrorResetBoundary();
+  return (
+    <LoadFailed
+      message="Delegates could not be loaded."
+      onRetry={() => {
+        reset();
+        onRetry();
+      }}
+    />
   );
 }
 

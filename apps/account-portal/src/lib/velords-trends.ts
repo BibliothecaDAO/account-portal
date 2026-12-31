@@ -12,35 +12,29 @@ export interface WeeklyLockPoint {
   uniqueWallets: number;
 }
 
-export interface RewardsMomentumPoint {
-  week: string;
-  totalRewards: number;
-  movingAvg4w: number;
-}
-
+/** A week with no burn row has no share to draw: its points are `null`, not "Other at 100%". */
 export interface SourceSharePoint {
   week: string;
-  other: number;
-  [sourceKey: string]: number | string;
+  other: number | null;
+  [sourceKey: string]: number | string | null;
 }
 
 export interface SourceConcentrationPoint {
   week: string;
-  top1Share: number;
-  top3Share: number;
+  top1Share: number | null;
+  top3Share: number | null;
   activeSources: number;
 }
+
+/** A week has a burn row when the pool's burn routed any LORDS into it. */
+export const hasBurnRows = (weekly: WeeklyRewardsPoint[]) =>
+  weekly.some((row) => BigInt(row.totalWei) > 0n);
 
 export interface LockParticipationPoint {
   week: string;
   updates: number;
   uniqueWallets: number;
   updatesPerWallet: number;
-}
-
-export interface CumulativeRewardsPoint {
-  week: string;
-  cumulativeRewards: number;
 }
 
 function toRewardsUnits(wei: string): number {
@@ -50,25 +44,6 @@ function toRewardsUnits(wei: string): number {
 function toPercent(part: number, total: number): number {
   if (total <= 0) return 0;
   return (part / total) * 100;
-}
-
-export function buildRewardsMomentumData(
-  weekly: WeeklyRewardsPoint[],
-): RewardsMomentumPoint[] {
-  return weekly.map((row, index) => {
-    const totalRewards = toRewardsUnits(row.totalWei);
-    const trailing = weekly.slice(Math.max(0, index - 3), index + 1);
-    const trailingSum = trailing.reduce(
-      (acc, point) => acc + toRewardsUnits(point.totalWei),
-      0,
-    );
-
-    return {
-      week: row.week,
-      totalRewards,
-      movingAvg4w: trailing.length > 0 ? trailingSum / trailing.length : 0,
-    };
-  });
 }
 
 export function buildSourceShareData(
@@ -93,6 +68,13 @@ export function buildSourceShareData(
     .map(([source]) => source);
 
   const points: SourceSharePoint[] = weekly.map((row) => {
+    if (BigInt(row.totalWei) === 0n) {
+      return {
+        week: row.week,
+        other: null,
+        ...Object.fromEntries(topSources.map((source) => [source, null])),
+      };
+    }
     const totalRewards = toRewardsUnits(row.totalWei);
     let trackedShare = 0;
 
@@ -127,6 +109,14 @@ export function buildSourceConcentrationData(
       .filter((value) => value > 0)
       .sort((a, b) => b - a);
 
+    if (BigInt(row.totalWei) === 0n) {
+      return {
+        week: row.week,
+        top1Share: null,
+        top3Share: null,
+        activeSources: 0,
+      };
+    }
     const totalRewards = toRewardsUnits(row.totalWei);
     const top1 = amounts[0] ?? 0;
     const top3 = amounts.slice(0, 3).reduce((acc, value) => acc + value, 0);
@@ -148,31 +138,4 @@ export function buildLockParticipationData(
     updatesPerWallet:
       row.uniqueWallets > 0 ? row.updates / row.uniqueWallets : 0,
   }));
-}
-
-export function buildCumulativeRewardsData(
-  weekly: WeeklyRewardsPoint[],
-): CumulativeRewardsPoint[] {
-  let cumulative = 0;
-
-  return weekly.map((row) => {
-    cumulative += toRewardsUnits(row.totalWei);
-    return {
-      week: row.week,
-      cumulativeRewards: cumulative,
-    };
-  });
-}
-
-export function calculateProjectedPeriodTotal(
-  weekly: WeeklyRewardsPoint[],
-): number {
-  if (weekly.length === 0) return 0;
-
-  const trailing = weekly.slice(-4);
-  const trailingAverage =
-    trailing.reduce((acc, row) => acc + toRewardsUnits(row.totalWei), 0) /
-    trailing.length;
-
-  return trailingAverage * weekly.length;
 }

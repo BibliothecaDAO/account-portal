@@ -54,8 +54,8 @@ export const useL2RealmsClaims = () => {
     if (tx.transaction_hash) {
       const claimAmount = typeof balance === "bigint" ? formatEther(balance) : "0";
       toast({
-        title: "Realms' Lords Claim Submitted",
-        description: `Claim of ${claimAmount} Lords in progress`,
+        title: "Realms' LORDS Claim Submitted",
+        description: `Claim of ${claimAmount} $LORDS in progress`,
       });
     }
     return tx;

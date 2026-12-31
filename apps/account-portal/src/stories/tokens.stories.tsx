@@ -62,11 +62,11 @@ function Typography() {
       <div>
         <p className="realm-kicker">Eyebrow · .realm-kicker · Monaspace Xenon</p>
         <h1 className="realm-page-title">Page title</h1>
-        <p className="realm-label">.realm-page-title · IM Fell English SC · 30/36px</p>
+        <p className="realm-label">.realm-page-title · Realms Letterpress SC · 30/36px</p>
       </div>
       <div>
         <h2 className="realm-card-title">Section title</h2>
-        <p className="realm-label">.realm-card-title · IM Fell, brass · 18px</p>
+        <p className="realm-label">.realm-card-title · Realms Letterpress SC, brass · 18px</p>
       </div>
       <div>
         <p className="realm-group-title">Group title</p>

@@ -44,7 +44,7 @@ describe("VelordsRewards", () => {
     mocks.simulation = { data: undefined, isError: true, isLoading: false };
     const html = render();
     expect(amount(html)).toBe("—");
-    expect(html).toContain("Your claimable LORDS could not be read. Reload the page to try again.");
+    expect(html).toContain("Your claimable $LORDS could not be read. Reload the page to try again.");
   });
 
   it.each([
@@ -57,7 +57,7 @@ describe("VelordsRewards", () => {
     mocks.simulation = { data: simulation(claimable), isError: true, isLoading: false };
     const html = render();
     expect(amount(html)).toBe("—");
-    expect(html).toContain("Your claimable LORDS could not be read. Reload the page to try again.");
+    expect(html).toContain("Your claimable $LORDS could not be read. Reload the page to try again.");
     expect(claimButton(html)).toBeUndefined();
 
     mocks.simulation = { data: simulation(claimable), isError: false, isLoading: false };

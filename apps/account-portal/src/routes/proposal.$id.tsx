@@ -17,6 +17,7 @@ import { SectionCard } from "@/components/ui/section-card";
 import { useCurrentDelegate } from "@/hooks/governance/use-current-delegate";
 import { useVotingPower } from "@/hooks/governance/use-voting-power";
 import { useStarkDisplayName } from "@/hooks/use-stark-name";
+import { DEFAULT_IPFS_GATEWAY } from "@/lib/media-url";
 import { getProposalQueryOptions } from "@/lib/snapshot/getProposals";
 import { getUserVotesQueryOptions } from "@/lib/snapshot/getUserVotes";
 import { isMatchingProposalVote } from "@/lib/snapshot/proposal-id";
@@ -91,7 +92,7 @@ function RouteComponent() {
 
   if (body && typeof body === "string") {
     body = body.replace(/ipfs:\/\/\S+/g, (match) =>
-      match.replace("ipfs://", env.VITE_PUBLIC_IPFS_GATEWAY ?? ""),
+      match.replace("ipfs://", env.VITE_PUBLIC_IPFS_GATEWAY ?? DEFAULT_IPFS_GATEWAY),
     );
   }
   const isActive = isProposalActive(proposal);

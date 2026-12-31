@@ -1,5 +1,6 @@
 import * as React from "react";
 import { cn } from "@/utils/utils";
+import { keepVeLordsCase } from "./keep-velords-case";
 
 // Marketplace card surface (flat graphite, one etched edge) with the portal's
 // p-6 section padding preserved so existing CardHeader/CardContent callers keep their layout.
@@ -29,13 +30,19 @@ function CardHeader({ className, ...props }: React.ComponentProps<"div">) {
   );
 }
 
-function CardTitle({ className, ...props }: React.ComponentProps<"div">) {
+function CardTitle({
+  className,
+  children,
+  ...props
+}: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="card-title"
       className={cn("realm-card-title", className)}
       {...props}
-    />
+    >
+      {keepVeLordsCase(children)}
+    </div>
   );
 }
 
