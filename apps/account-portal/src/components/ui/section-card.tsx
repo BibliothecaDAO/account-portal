@@ -17,6 +17,7 @@ export interface SectionCardProps {
   footer?: ReactNode;
   children?: ReactNode;
   className?: string;
+  headerClassName?: string;
   contentClassName?: string;
 }
 
@@ -28,11 +29,12 @@ export function SectionCard({
   footer,
   children,
   className,
+  headerClassName,
   contentClassName,
 }: SectionCardProps) {
   return (
     <Card className={cn("flex flex-col", className)}>
-      <CardHeader className="pb-4">
+      <CardHeader className={cn("pb-4", headerClassName)}>
         <div className="min-w-0 space-y-1">
           <CardTitle role="heading" aria-level={2}>
             {title}

@@ -70,6 +70,7 @@ export function VeLordsRewardsChart({
     <SectionCard
       title="LORDS rewards per week"
       description={anyOpen ? `${WEEKS_NOTE} ${HATCH_NOTE}` : WEEKS_NOTE}
+      headerClassName="has-data-[slot=card-action]:flex-col sm:has-data-[slot=card-action]:flex-row"
       contentClassName="px-2 pb-4 sm:px-4"
       action={
         <RadioGroup

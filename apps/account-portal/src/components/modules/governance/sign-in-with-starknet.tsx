@@ -3,6 +3,8 @@ import { useState } from "react";
 import StarknetIcon from "@/components/icons/starknet.svg?react";
 import { StarknetWalletButton } from "@/components/layout/starknet-wallet-button";
 import { Button } from "@/components/ui/button";
+import { toast } from "@/hooks/use-toast";
+import { isUserRejection } from "@/hooks/use-starknet-wallet";
 import { authClient } from "@/utils/auth-client";
 import { formatAddress } from "@/utils/utils";
 import { useAccount, useSignTypedData } from "@starknet-start/react";
@@ -29,12 +31,12 @@ function resolveSiwsChainId(chainId?: bigint) {
   return env.VITE_PUBLIC_CHAIN == "sepolia" ? "SN_SEPOLIA" : "SN_MAIN";
 }
 
-async function createSiwsData(
+function createSiwsData(
   statement: string,
   address: string,
+  nonce: string,
   chainId?: bigint,
 ) {
-  const nonce = await authClient.siws.nonce({ address });
   const domain = getAuthHost();
   const origin = window.location.origin;
   const siwsDomain: ISiwsDomain = {
@@ -48,7 +50,7 @@ async function createSiwsData(
     statement,
     uri: origin,
     version: "0.0.5",
-    nonce: nonce.data?.nonce ?? "",
+    nonce,
     issuedAt: new Date().toISOString(),
   };
 
@@ -59,24 +61,54 @@ async function createSiwsData(
 export function Login() {
   const { address, chainId } = useAccount();
   const { data: session, refetch } = authClient.useSession();
-  const [isDataPending, setIsDataPending] = useState(false);
+  const [isSigningIn, setIsSigningIn] = useState(false);
 
-  const createSignInData = async () => {
-    setIsDataPending(true);
-    if (address) {
-      const loginString = "Login to Realms.World with your Starknet Wallet";
-      const siwsData = await createSiwsData(
-        loginString,
+  const { signTypedDataAsync } = useSignTypedData({});
+
+  const signIn = async () => {
+    if (!address) return;
+    setIsSigningIn(true);
+    try {
+      const nonce = await authClient.siws.nonce({
+        address: formatAddress(address),
+      });
+      // Without the server's nonce no signature can be verified, so none is asked for.
+      if (!nonce.data?.nonce) throw new Error("No sign-in nonce");
+      const signInData = createSiwsData(
+        "Login to Realms.World with your Starknet Wallet",
         formatAddress(address),
+        nonce.data.nonce,
         chainId,
       );
-      setIsDataPending(false);
-      return siwsData;
+      let signature: Awaited<ReturnType<typeof signTypedDataAsync>>;
+      try {
+        signature = await signTypedDataAsync(signInData);
+      } catch (error) {
+        if (isUserRejection(error)) return;
+        throw error;
+      }
+      const verified = await authClient.siws.verify({
+        message: JSON.stringify(signInData),
+        signature,
+        address,
+      });
+      if (verified.error) throw new Error("Sign-in was not verified");
+      await refetch();
+      // refetch() resolves even when the read fails, so look at what it left behind.
+      if (!authClient.$store.atoms.session?.get().data) {
+        throw new Error("No session after sign-in");
+      }
+    } catch (error) {
+      console.error("Could not sign in:", error);
+      toast({
+        variant: "destructive",
+        title: "Could not sign in",
+        description: "Try again.",
+      });
+    } finally {
+      setIsSigningIn(false);
     }
-    setIsDataPending(false);
   };
-
-  const { signTypedDataAsync, isPending } = useSignTypedData({});
 
   if (!address) {
     return <StarknetWalletButton className="w-full" />;
@@ -85,21 +117,9 @@ export function Login() {
   if (!session) {
     return (
       <Button
-        onClick={async (e) => {
-          e.preventDefault();
-          const signInData = await createSignInData();
-          if (!signInData) {
-            return;
-          }
-          const signature = await signTypedDataAsync(signInData);
-          await authClient.siws.verify({
-            message: JSON.stringify(signInData),
-            signature: signature,
-            address: address,
-          });
-          await refetch();
-        }}
-        disabled={isPending || isDataPending}
+        type="button"
+        onClick={() => void signIn()}
+        disabled={isSigningIn}
       >
         <StarknetIcon className="mr-2 h-6 w-6" />
         Sign in to Edit Profile
@@ -110,6 +130,7 @@ export function Login() {
   return (
     <div>
       <Button
+        type="button"
         className="w-full"
         variant={"outline"}
         onClick={async () => {

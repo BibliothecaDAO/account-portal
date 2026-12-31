@@ -3,6 +3,7 @@ import { PageContainer } from "@/components/layout/page-container";
 import { PageHeader } from "@/components/layout/page-header";
 import { DelegateProfileForm } from "@/components/modules/governance/delegate-profile-form";
 import { DelegateStats } from "@/components/modules/governance/delegate-stats";
+import { LoadFailed } from "@/components/modules/governance/load-failed";
 import { Login } from "@/components/modules/governance/sign-in-with-starknet";
 import { SectionCard } from "@/components/ui/section-card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -46,9 +47,14 @@ function RouteComponent() {
   const { data: delegate } = useQuery(
     getDelegateByIDQueryOptions({ address: address }),
   );
-  const { data: profile, isLoading } = useQuery(
-    getDelegateProfileQueryOptions({ address: address }),
-  );
+  const {
+    data: profile,
+    isError: isProfileError,
+    refetch: refetchProfile,
+  } = useQuery(getDelegateProfileQueryOptions({ address: address }));
+  // null is a read that found no profile yet. Only a finished read may show the form: a blank one
+  // over an unread profile could be saved in its place.
+  const isProfileKnown = profile !== undefined;
   const name = useStarkDisplayName(address as `0x${string}`);
 
   const { data: session } = authClient.useSession();
@@ -77,8 +83,16 @@ function RouteComponent() {
         }
       />
       <div className="grid grid-cols-1 items-start gap-6 @3xl:grid-cols-3">
-        {isLoading ? (
-          <Skeleton className="h-96 rounded-xl @3xl:col-span-2" />
+        {!isProfileKnown ? (
+          isProfileError ? (
+            <LoadFailed
+              className="@3xl:col-span-2"
+              message="Your profile could not be loaded."
+              onRetry={() => void refetchProfile()}
+            />
+          ) : (
+            <Skeleton className="h-96 rounded-xl @3xl:col-span-2" />
+          )
         ) : (
           <SectionCard
             className="@3xl:col-span-2"
@@ -137,7 +151,7 @@ function RouteComponent() {
         <aside className="flex flex-col gap-6 @3xl:sticky @3xl:top-20">
           <SectionCard title="Account">
             <div className="space-y-3 text-sm">
-              <Login />
+              {isProfileKnown ? <Login /> : null}
               {name ? (
                 <p className="realm-stat break-all">{name}</p>
               ) : (
